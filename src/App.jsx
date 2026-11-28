@@ -990,6 +990,75 @@ function auditAction(l) {
   return hit ? tt(hit[1]) : `${l.method} ${l.path}`;
 }
 
+// Demann kont Antrepriz ki soti nan fòmilè sit la (blicpayht.com/entreprises/demande)
+const LEAD_STATUS = [['nouveau', 'Nouvo', '#0891B2'], ['contacte', 'Kontakte', '#D97706'], ['converti', 'Konvèti', '#0E9F6E'], ['rejete', 'Rejte', '#B91C1C']];
+function BusinessLeadsPage({ token, flash }) {
+  const [leads, setLeads] = useState([]);
+  const [counts, setCounts] = useState({});
+  const [status, setStatus] = useState('nouveau');
+  const [open, setOpen] = useState(null);
+  const [loading, setLoading] = useState(false);
+  async function load() {
+    setLoading(true);
+    try { const r = await apiFetch(`/admin/business-leads${status ? `?status=${status}` : ''}`, { token }); setLeads(r.leads); setCounts(r.counts || {}); } catch (e) { flash(e.message); } finally { setLoading(false); }
+  }
+  React.useEffect(() => { load(); }, [status]);
+  async function update(id, data) {
+    try { await apiFetch(`/admin/business-leads/${id}`, { token, method: 'PATCH', body: data }); flash(tt('Demann nan mete ajou.')); load(); } catch (e) { flash(e.message); }
+  }
+  function exportCsv() {
+    downloadCsv(`blicpay-demandes-entreprise-${new Date().toISOString().slice(0, 10)}.csv`, ['Date', 'Société', 'Forme', 'Secteur', 'Ville', 'Pays', 'Site', 'Employés', 'Volume', 'Contact', 'Fonction', 'E-mail', 'Téléphone', 'Message', 'Statut'],
+      leads.map((l) => [new Date(l.createdAt).toISOString(), l.companyName, l.legalForm, l.sector, l.city, l.country, l.website, l.employeesRange, l.monthlyVolume, l.contactName, l.jobTitle, l.email, l.phone, l.message, l.status]));
+  }
+  const badge = (st) => { const x = LEAD_STATUS.find(([k]) => k === st) || LEAD_STATUS[0]; return <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ background: `${x[2]}18`, color: x[2] }}>{tt(x[1])}</span>; };
+  return (
+    <div className="fadein">
+      <PageHead icon={Building2} title={tt('Demann Antrepriz')} sub={tt('Sosyete ki ranpli fòmilè demann kont Antrepriz sou sit la. Kontakte yo, epi chanje estati a.')}
+        right={<button onClick={exportCsv} disabled={!leads.length} className="bp-btn px-3 py-2 rounded-lg text-sm font-semibold text-white flex items-center gap-1.5 disabled:opacity-50" style={{ background: C.navy }}><Download size={14} />CSV</button>} />
+      <div className="flex flex-wrap gap-2 mb-3">
+        {[...LEAD_STATUS, ['', 'Tout', C.navy]].map(([k, label]) => (
+          <button key={k || 'all'} onClick={() => setStatus(k)} className="px-3 py-1.5 rounded-full text-sm font-semibold" style={{ background: status === k ? C.navy : '#fff', color: status === k ? '#fff' : C.ink, border: `1px solid ${status === k ? C.navy : C.border}` }}>
+            {tt(label)}{k && counts[k] ? ` (${counts[k]})` : ''}
+          </button>
+        ))}
+      </div>
+      <div className="bg-white rounded-xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+          <thead><tr><Th>{tt('Dat')}</Th><Th>{tt('Sosyete')}</Th><Th>{tt('Kontak')}</Th><Th>{tt('Volim pa mwa')}</Th><Th>{tt('Estati')}</Th><Th align="right">{tt('Detay')}</Th></tr></thead>
+          <tbody>
+            {loading ? <EmptyRow colSpan={6}>{tt('Ap chaje...')}</EmptyRow> : leads.length === 0 ? <EmptyRow colSpan={6}>{tt('Pa gen demann pou kounye a.')}</EmptyRow> : leads.map((l) => (
+              <React.Fragment key={l.id}>
+                <tr style={{ borderTop: `1px solid ${C.border}` }}>
+                  <td className="px-4 py-3 text-sm whitespace-nowrap" style={{ color: C.muted }}>{new Date(l.createdAt).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-sm"><p className="font-semibold" style={{ color: C.ink }}>{l.companyName}</p><p className="text-xs" style={{ color: C.muted }}>{[l.legalForm, l.sector, l.city].filter(Boolean).join(' · ')}</p></td>
+                  <td className="px-4 py-3 text-sm"><p className="font-semibold" style={{ color: C.ink }}>{l.contactName}</p><p className="text-xs" style={{ color: C.muted }}>{l.jobTitle}</p></td>
+                  <td className="px-4 py-3 text-sm" style={{ color: C.ink }}>{l.monthlyVolume}</td>
+                  <td className="px-4 py-3">{badge(l.status)}</td>
+                  <td className="px-4 py-3 text-right"><button onClick={() => setOpen(open === l.id ? null : l.id)} className="text-sm font-semibold" style={{ color: C.sky }}>{open === l.id ? tt('Fèmen') : tt('Wè')}</button></td>
+                </tr>
+                {open === l.id && (
+                  <tr><td colSpan={6} className="px-4 pb-5" style={{ background: '#FAFBFD' }}>
+                    <div className="grid md:grid-cols-2 gap-x-8 gap-y-2 pt-3 text-sm">
+                      {[[tt('Imèl'), <a href={`mailto:${l.email}`} style={{ color: C.sky }}>{l.email}</a>], [tt('Telefòn'), <a href={`tel:${l.phone}`} style={{ color: C.sky }}>{l.phone}</a>], [tt('Sit entènèt'), l.website], [tt('Peyi'), l.country], [tt('Anplwaye'), l.employeesRange], [tt('Lang'), l.lang]].map(([k, v]) => v ? <p key={k}><span style={{ color: C.muted }}>{k}: </span><span className="font-semibold" style={{ color: C.ink }}>{v}</span></p> : null)}
+                    </div>
+                    {l.message && <p className="mt-3 text-sm p-3 rounded-lg bg-white" style={{ border: `1px solid ${C.border}`, color: C.ink }}>{l.message}</p>}
+                    <textarea defaultValue={l.adminNote || ''} onBlur={(e) => e.target.value !== (l.adminNote || '') && update(l.id, { adminNote: e.target.value })} placeholder={tt('Nòt entèn (sove otomatikman)')} rows={2} className="mt-3 w-full px-3 py-2 rounded-lg text-sm bg-white" style={{ border: `1px solid ${C.border}` }} />
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {LEAD_STATUS.filter(([k]) => k !== l.status).map(([k, label, col]) => (
+                        <button key={k} onClick={() => update(l.id, { status: k })} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: col }}>{tt('Make kòm')} « {tt(label)} »</button>
+                      ))}
+                    </div>
+                  </td></tr>
+                )}
+              </React.Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function AuditPage({ token, flash }) {
   const [logs, setLogs] = useState([]);
   const [q, setQ] = useState('');
@@ -2052,6 +2121,7 @@ export default function BlicPayAdmin() {
     { id: 'support', section: 'ops', label: tt("Mesaj Sipò"), icon: Mail, count: supportMessages.length, onOpen: () => loadSupportMessages(), adminOnly: true },
     { id: 'monitoring', section: 'compliance', label: tt("Siveyans & alèt"), icon: ShieldAlert, count: openAlerts, adminOnly: true },
     { id: 'kyc', section: 'compliance', label: tt("Verifikasyon KYC"), icon: ShieldCheck, count: kycSubmissions.length, onOpen: () => loadKyc(), adminOnly: true },
+    { id: 'leads', section: 'ops', label: tt("Demann Antrepriz"), icon: Inbox, adminOnly: true },
     { id: 'business', section: 'compliance', label: tt("Antrepriz (KYB)"), icon: Building2, adminOnly: true },
     { id: 'verificationRequests', section: 'compliance', label: tt("Dokiman Siplemantè"), icon: FileText, count: vrPending.length, onOpen: () => loadVerificationRequests(), adminOnly: true },
     { id: 'reconciliation', section: 'compliance', label: tt("Rekonsilyasyon"), icon: Scale, adminOnly: true },
@@ -3229,6 +3299,7 @@ export default function BlicPayAdmin() {
           {nav === 'monitoring' && <MonitoringPage token={token} flash={flash} />}
           {nav === 'reconciliation' && <ReconciliationPage token={token} flash={flash} />}
           {nav === 'audit' && <AuditPage token={token} flash={flash} />}
+          {nav === 'leads' && <BusinessLeadsPage token={token} flash={flash} />}
 
           {nav === 'kyc' && (
             <div className="fadein">
