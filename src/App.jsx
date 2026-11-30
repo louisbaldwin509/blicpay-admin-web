@@ -4,7 +4,7 @@ import {
   DollarSign, Banknote, ArrowLeftRight, LogOut, LayoutGrid, Wallet,
   AlertCircle, ChevronRight, ChevronLeft, Search, RefreshCw, ArrowDownLeft,
   PiggyBank, HandCoins, FileText, User, Phone, Lock, KeyRound, BadgeCheck, Eye, TrendingUp, UserPlus, Mail,
-  ShieldAlert, Scale, ScrollText, Gauge, Filter, Download, Landmark, Calendar, MapPin, Activity, ArrowUpRight, Inbox, Settings, MessageCircle, Send,
+  ShieldAlert, Scale, ScrollText, Gauge, Filter, Download, Landmark, Calendar, MapPin, Activity, ArrowUpRight, Inbox, Settings, MessageCircle, Send, StickyNote,
 } from 'lucide-react';
 
 import { ADMIN_DICT } from './i18n/adminDict.js';
@@ -1114,7 +1114,7 @@ function LiveChatPage({ token, flash, onUnread, me }) {
                   if (m.sender === 'system') return <p key={m.id} className="text-center text-[11.5px] italic px-6" style={{ color: C.muted }}>{tt('Mesaj otomatik')}: {m.body}</p>;
                   if (m.sender === 'note') return (
                     <div key={m.id} className="mx-auto max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap" style={{ background: '#FEF6D8', border: '1px solid #F5DD8B', color: '#5B4300' }}>
-                      <p className="text-[10.5px] font-bold uppercase tracking-wide mb-0.5" style={{ color: '#946200' }}>🔒 {tt('Nòt entèn')} · {m.agentName || ''} · {new Date(m.createdAt).toLocaleString()}</p>{m.body}
+                      <p className="text-[10.5px] font-bold uppercase tracking-wide mb-0.5" style={{ color: '#946200' }}><StickyNote size={11} className="inline -mt-0.5 mr-1" />{tt('Nòt entèn')} · {m.agentName || ''} · {new Date(m.createdAt).toLocaleString()}</p>{m.body}
                     </div>
                   );
                   const mine = m.sender === 'agent';
@@ -1132,7 +1132,7 @@ function LiveChatPage({ token, flash, onUnread, me }) {
               <div className="p-3" style={{ borderTop: `1px solid ${C.border}`, background: mode === 'note' ? '#FFFBEB' : '#fff' }}>
                 <div className="flex gap-1 mb-2">
                   {[['public', 'Repons piblik'], ['note', 'Nòt entèn']].map(([k, l]) => (
-                    <button key={k} onClick={() => setMode(k)} className="px-3 py-1 rounded-full text-xs font-semibold" style={mode === k ? (k === 'note' ? { background: '#F5DD8B', color: '#5B4300' } : { background: C.navy, color: '#fff' }) : { color: C.muted }}>{k === 'note' ? '🔒 ' : ''}{tt(l)}</button>
+                    <button key={k} onClick={() => setMode(k)} className="px-3 py-1 rounded-full text-xs font-semibold" style={mode === k ? (k === 'note' ? { background: '#F5DD8B', color: '#5B4300' } : { background: C.navy, color: '#fff' }) : { color: C.muted }}>{k === 'note' ? <StickyNote size={12} className="inline -mt-0.5 mr-1" /> : null}{tt(l)}</button>
                   ))}
                 </div>
                 <div className="flex gap-2 items-end">
