@@ -1,6 +1,21 @@
 // Diksyonè panèl admin lan: tèks kreyòl → [français, english].
 // Kle a se tèks kreyòl EGZAK ki nan kòd la (tt("...")). "@@kontèks" = menm mo, lòt sans.
 export const ADMIN_DICT = {
+  "Fèmen@@tab": ["Fermées", "Closed"],
+  "Chat an dirèk": ["Chat en direct", "Live chat"],
+  "Mesaj vizitè ak kliyan voye nan bul chat sit la. Reponn isit la — yo wè repons lan touswit (epi pa imèl si yo te bay youn).": ["Messages envoyés par les visiteurs et clients via la bulle de chat du site. Répondez ici — ils voient la réponse tout de suite (et par e-mail s’ils en ont laissé un).", "Messages sent by visitors and customers through the website chat bubble. Reply here — they see it right away (and by email if they left one)."],
+  "Relouvri": ["Rouvrir", "Reopen"],
+  "Pa gen konvèsasyon.": ["Aucune conversation.", "No conversations."],
+  "Vizitè": ["Visiteur", "Visitor"],
+  "kliyan": ["client", "customer"],
+  "Ou": ["Vous", "You"],
+  "kounye a": ["maintenant", "now"],
+  "Chwazi yon konvèsasyon.": ["Choisissez une conversation.", "Select a conversation."],
+  "Mesaj otomatik": ["Message automatique", "Automatic message"],
+  "Ekri repons ou… (Enter pou voye)": ["Écrivez votre réponse… (Entrée pour envoyer)", "Write your reply… (Enter to send)"],
+  "Voye": ["Envoyer", "Send"],
+  "Konvèsasyon an fèmen.": ["Conversation fermée.", "Conversation closed."],
+  "Konvèsasyon an relouvri.": ["Conversation rouverte.", "Conversation reopened."],
   "Demann Antrepriz": ["Demandes Entreprise", "Business requests"],
   "Sosyete ki ranpli fòmilè demann kont Antrepriz sou sit la. Kontakte yo, epi chanje estati a.": ["Sociétés ayant rempli le formulaire de demande de compte Entreprise sur le site. Contactez-les, puis mettez à jour le statut.", "Companies that filled in the Business account request form on the website. Contact them, then update the status."],
   "Demann nan mete ajou.": ["Demande mise à jour.", "Request updated."],

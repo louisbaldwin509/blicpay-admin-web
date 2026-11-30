@@ -4,7 +4,7 @@ import {
   DollarSign, Banknote, ArrowLeftRight, LogOut, LayoutGrid, Wallet,
   AlertCircle, ChevronRight, ChevronLeft, Search, RefreshCw, ArrowDownLeft,
   PiggyBank, HandCoins, FileText, User, Phone, Lock, KeyRound, BadgeCheck, Eye, TrendingUp, UserPlus, Mail,
-  ShieldAlert, Scale, ScrollText, Gauge, Filter, Download, Landmark, Calendar, MapPin, Activity, ArrowUpRight, Inbox, Settings,
+  ShieldAlert, Scale, ScrollText, Gauge, Filter, Download, Landmark, Calendar, MapPin, Activity, ArrowUpRight, Inbox, Settings, MessageCircle, Send,
 } from 'lucide-react';
 
 import { ADMIN_DICT } from './i18n/adminDict.js';
@@ -992,6 +992,97 @@ function auditAction(l) {
 
 // Demann kont Antrepriz ki soti nan fòmilè sit la (blicpayht.com/entreprises/demande)
 const LEAD_STATUS = [['nouveau', 'Nouvo', '#0891B2'], ['contacte', 'Kontakte', '#D97706'], ['converti', 'Konvèti', '#0E9F6E'], ['rejete', 'Rejte', '#B91C1C']];
+// Chat an dirèk (bul mesaj sit la) — bwat resepsyon ekip la, stil Zendesk.
+function LiveChatPage({ token, flash, onUnread }) {
+  const [status, setStatus] = useState('open');
+  const [list, setList] = useState([]);
+  const [sel, setSel] = useState(null);
+  const [thread, setThread] = useState(null);
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const endRef = React.useRef(null);
+  const loadList = async () => {
+    try { const r = await apiFetch(`/admin/chat?status=${status}`, { token }); setList(r.conversations); onUnread?.(r.unreadTotal); } catch (e) { flash(e.message); }
+  };
+  const loadThread = async (id) => {
+    try { const r = await apiFetch(`/admin/chat/${id}`, { token }); setThread(r); } catch (e) { flash(e.message); }
+  };
+  React.useEffect(() => { loadList(); const iv = setInterval(loadList, 8000); return () => clearInterval(iv); }, [status]);
+  React.useEffect(() => { if (!sel) return undefined; loadThread(sel); const iv = setInterval(() => loadThread(sel), 4000); return () => clearInterval(iv); }, [sel]);
+  React.useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [thread?.messages?.length]);
+  const send = async () => {
+    const body = reply.trim(); if (!body || !sel) return;
+    setSending(true);
+    try { await apiFetch(`/admin/chat/${sel}/messages`, { token, method: 'POST', body: { message: body } }); setReply(''); await loadThread(sel); loadList(); } catch (e) { flash(e.message); } finally { setSending(false); }
+  };
+  const setConvStatus = async (st) => {
+    try { await apiFetch(`/admin/chat/${sel}/status`, { token, method: 'POST', body: { status: st } }); flash(st === 'closed' ? tt('Konvèsasyon an fèmen.') : tt('Konvèsasyon an relouvri.')); setSel(null); setThread(null); loadList(); } catch (e) { flash(e.message); }
+  };
+  const ago = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? tt('kounye a') : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : new Date(d).toLocaleDateString(); };
+  const conv = thread?.conversation;
+  return (
+    <div className="fadein">
+      <PageHead icon={MessageCircle} title={tt('Chat an dirèk')} sub={tt('Mesaj vizitè ak kliyan voye nan bul chat sit la. Reponn isit la — yo wè repons lan touswit (epi pa imèl si yo te bay youn).')} />
+      <div className="bg-white rounded-xl overflow-hidden grid md:grid-cols-[320px_1fr]" style={{ border: `1px solid ${C.border}`, height: 'calc(100vh - 230px)', minHeight: 480 }}>
+        <div className="flex flex-col min-h-0" style={{ borderRight: `1px solid ${C.border}` }}>
+          <div className="flex gap-1 p-2" style={{ borderBottom: `1px solid ${C.border}` }}>
+            {[['open', 'Ouvè'], ['closed', 'Fèmen@@tab']].map(([k, l]) => (
+              <button key={k} onClick={() => { setStatus(k); setSel(null); setThread(null); }} className="flex-1 py-1.5 rounded-lg text-sm font-semibold" style={status === k ? { background: C.navy, color: '#fff' } : { color: C.muted }}>{tt(l)}</button>
+            ))}
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {list.length === 0 ? <p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tt('Pa gen konvèsasyon.')}</p> : list.map((c) => (
+              <button key={c.id} onClick={() => setSel(c.id)} className="w-full text-left px-3.5 py-3 flex gap-3" style={{ borderBottom: `1px solid ${C.border}`, background: sel === c.id ? '#EEF4FB' : c.unread ? '#FBFDFF' : '#fff' }}>
+                <span className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0" style={{ background: c.userId ? C.navy : '#94A3B8' }}>{(c.name || '?').slice(0, 1).toUpperCase()}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-center justify-between gap-2"><span className={`text-sm truncate ${c.unread ? 'font-bold' : 'font-semibold'}`} style={{ color: C.ink }}>{c.name || tt('Vizitè')}{c.userId ? ' · ' + tt('kliyan') : ''}</span><span className="text-[11px] shrink-0" style={{ color: C.muted }}>{ago(c.lastMessageAt)}</span></span>
+                  <span className="flex items-center gap-2"><span className="text-xs truncate flex-1" style={{ color: c.unread ? C.ink : C.muted }}>{c.last?.sender === 'agent' ? tt('Ou') + ': ' : ''}{c.last?.body}</span>{c.unread ? <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-bold text-white flex items-center justify-center" style={{ background: '#E11D48' }}>{c.unread}</span> : null}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col min-h-0">
+          {!conv ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-8" style={{ color: C.muted }}><MessageCircle size={34} /><p className="mt-3 text-sm">{tt('Chwazi yon konvèsasyon.')}</p></div>
+          ) : (
+            <>
+              <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: `1px solid ${C.border}` }}>
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-sm" style={{ color: C.ink }}>{conv.name || tt('Vizitè')} {conv.user ? <span className="font-normal" style={{ color: C.muted }}>· {conv.user.fullName} ({conv.user.clientId})</span> : null}</p>
+                  <p className="text-xs truncate" style={{ color: C.muted }}>{[conv.email, conv.user?.phone, conv.lang?.toUpperCase(), conv.page].filter(Boolean).join(' · ')}</p>
+                </div>
+                {conv.status === 'open'
+                  ? <button onClick={() => setConvStatus('closed')} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold" style={{ border: `1px solid ${C.border}`, color: C.ink }}>{tt('Fèmen')}</button>
+                  : <button onClick={() => setConvStatus('open')} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: C.navy }}>{tt('Relouvri')}</button>}
+              </div>
+              <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2.5" style={{ background: '#F7F9FC' }}>
+                {thread.messages.map((m) => {
+                  const mine = m.sender === 'agent';
+                  if (m.sender === 'system') return <p key={m.id} className="text-center text-[11.5px] italic px-6" style={{ color: C.muted }}>{tt('Mesaj otomatik')}: {m.body}</p>;
+                  return (
+                    <div key={m.id} className={`flex ${mine ? 'justify-end' : ''}`}>
+                      <div className="max-w-[75%]">
+                        <div className="px-3.5 py-2.5 rounded-2xl text-sm whitespace-pre-wrap break-words" style={mine ? { background: C.navy, color: '#fff', borderBottomRightRadius: 6 } : { background: '#fff', color: C.ink, border: `1px solid ${C.border}`, borderBottomLeftRadius: 6 }}>{m.body}</div>
+                        <p className={`text-[10.5px] mt-0.5 ${mine ? 'text-right' : ''}`} style={{ color: C.muted }}>{mine ? (m.agentName || '') + ' · ' : ''}{new Date(m.createdAt).toLocaleString()}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={endRef} />
+              </div>
+              <div className="p-3 flex gap-2 items-end" style={{ borderTop: `1px solid ${C.border}` }}>
+                <textarea value={reply} onChange={(e) => setReply(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} rows={2} maxLength={2000} placeholder={tt('Ekri repons ou… (Enter pou voye)')} className="flex-1 px-3 py-2 rounded-lg text-sm resize-none" style={{ border: `1px solid ${C.border}` }} />
+                <button onClick={send} disabled={sending || !reply.trim()} className="bp-btn h-10 px-4 rounded-lg text-sm font-semibold text-white flex items-center gap-1.5 disabled:opacity-50" style={{ background: C.navy }}><Send size={14} />{tt('Voye')}</button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function BusinessLeadsPage({ token, flash }) {
   const [leads, setLeads] = useState([]);
   const [counts, setCounts] = useState({});
@@ -1333,6 +1424,13 @@ export default function BlicPayAdmin() {
 
   // Mesaj sipò kliyan yo voye (soti nan "Kontakte sipò" nan Paramèt kliyan an)
   const [supportMessages, setSupportMessages] = useState([]);
+  const [chatUnread, setChatUnread] = useState(0);
+  // Badj chat an dirèk: tcheke chak 30 s
+  React.useEffect(() => {
+    if (!token) return undefined;
+    const pull = () => apiFetch('/admin/chat?status=open', { token }).then((r) => setChatUnread(r.unreadTotal || 0)).catch(() => {});
+    pull(); const iv = setInterval(pull, 30000); return () => clearInterval(iv);
+  }, [token]);
   const [loadingSupport, setLoadingSupport] = useState(false);
 
   function flash(msg) {
@@ -2118,6 +2216,7 @@ export default function BlicPayAdmin() {
     { id: 'pending', section: 'ops', label: tt("Depo"), icon: Wallet, count: pending.length },
     { id: 'withdrawals', section: 'ops', label: tt("Retrait"), icon: ArrowDownLeft, count: withdrawals.length, onOpen: () => { loadWithdrawals(); loadReserves(); } },
     { id: 'transfers', section: 'ops', label: tt("Transfè"), icon: ArrowLeftRight, onOpen: () => loadTransfers(), adminOnly: true },
+    { id: 'chat', section: 'ops', label: tt("Chat an dirèk"), icon: MessageCircle, count: chatUnread },
     { id: 'support', section: 'ops', label: tt("Mesaj Sipò"), icon: Mail, count: supportMessages.length, onOpen: () => loadSupportMessages(), adminOnly: true },
     { id: 'monitoring', section: 'compliance', label: tt("Siveyans & alèt"), icon: ShieldAlert, count: openAlerts, adminOnly: true },
     { id: 'kyc', section: 'compliance', label: tt("Verifikasyon KYC"), icon: ShieldCheck, count: kycSubmissions.length, onOpen: () => loadKyc(), adminOnly: true },
@@ -3300,6 +3399,7 @@ export default function BlicPayAdmin() {
           {nav === 'reconciliation' && <ReconciliationPage token={token} flash={flash} />}
           {nav === 'audit' && <AuditPage token={token} flash={flash} />}
           {nav === 'leads' && <BusinessLeadsPage token={token} flash={flash} />}
+          {nav === 'chat' && <LiveChatPage token={token} flash={flash} onUnread={setChatUnread} />}
 
           {nav === 'kyc' && (
             <div className="fadein">
