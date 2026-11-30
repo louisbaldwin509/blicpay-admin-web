@@ -992,43 +992,72 @@ function auditAction(l) {
 
 // Demann kont Antrepriz ki soti nan fòmilè sit la (blicpayht.com/entreprises/demande)
 const LEAD_STATUS = [['nouveau', 'Nouvo', '#0891B2'], ['contacte', 'Kontakte', '#D97706'], ['converti', 'Konvèti', '#0E9F6E'], ['rejete', 'Rejte', '#B91C1C']];
-// Chat an dirèk (bul mesaj sit la) — bwat resepsyon ekip la, stil Zendesk.
-function LiveChatPage({ token, flash, onUnread }) {
+// Chat an dirèk (bul mesaj sit la) — bwat resepsyon ekip la, stil Zendesk:
+// depatman, asiyasyon, transfè, nòt entèn.
+const CHAT_DEPS = ['general', 'deposits', 'cards', 'business', 'compliance', 'tech'];
+const CHAT_DEP_LABEL = { general: 'Sipò jeneral', deposits: 'Depo ak retrè', cards: 'Kat ak rechaj', business: 'Kont Pwo ak Antrepriz', compliance: 'Verifikasyon (KYC)', tech: 'Pwoblèm teknik' };
+const CHAT_DEP_COLOR = { general: '#0891B2', deposits: '#0E9F6E', cards: '#7C3AED', business: '#D97706', compliance: '#B91C1C', tech: '#475569' };
+function DepChip({ dep }) {
+  const col = CHAT_DEP_COLOR[dep] || C.muted;
+  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap" style={{ background: `${col}14`, color: col }}>{tt(CHAT_DEP_LABEL[dep] || dep)}</span>;
+}
+function LiveChatPage({ token, flash, onUnread, me }) {
   const [status, setStatus] = useState('open');
+  const [view, setView] = useState('all');
+  const [dep, setDep] = useState('');
   const [list, setList] = useState([]);
+  const [team, setTeam] = useState([]);
   const [sel, setSel] = useState(null);
   const [thread, setThread] = useState(null);
   const [reply, setReply] = useState('');
+  const [mode, setMode] = useState('public'); // public | note
   const [sending, setSending] = useState(false);
+  const [tr, setTr] = useState(null); // { department, assignedToId, note }
   const endRef = React.useRef(null);
   const loadList = async () => {
-    try { const r = await apiFetch(`/admin/chat?status=${status}`, { token }); setList(r.conversations); onUnread?.(r.unreadTotal); } catch (e) { flash(e.message); }
+    try { const r = await apiFetch(`/admin/chat?status=${status}&view=${view}${dep ? `&department=${dep}` : ''}`, { token }); setList(r.conversations); onUnread?.(r.unreadTotal); } catch (e) { flash(e.message); }
   };
   const loadThread = async (id) => {
     try { const r = await apiFetch(`/admin/chat/${id}`, { token }); setThread(r); } catch (e) { flash(e.message); }
   };
-  React.useEffect(() => { loadList(); const iv = setInterval(loadList, 8000); return () => clearInterval(iv); }, [status]);
-  React.useEffect(() => { if (!sel) return undefined; loadThread(sel); const iv = setInterval(() => loadThread(sel), 4000); return () => clearInterval(iv); }, [sel]);
+  React.useEffect(() => { apiFetch('/admin/chat-team', { token }).then((r) => setTeam(r.team || [])).catch(() => {}); }, []);
+  React.useEffect(() => { loadList(); const iv = setInterval(loadList, 8000); return () => clearInterval(iv); }, [status, view, dep]);
+  React.useEffect(() => { if (!sel) return undefined; setTr(null); loadThread(sel); const iv = setInterval(() => loadThread(sel), 4000); return () => clearInterval(iv); }, [sel]);
   React.useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [thread?.messages?.length]);
   const send = async () => {
     const body = reply.trim(); if (!body || !sel) return;
     setSending(true);
-    try { await apiFetch(`/admin/chat/${sel}/messages`, { token, method: 'POST', body: { message: body } }); setReply(''); await loadThread(sel); loadList(); } catch (e) { flash(e.message); } finally { setSending(false); }
+    try { await apiFetch(`/admin/chat/${sel}/${mode === 'note' ? 'notes' : 'messages'}`, { token, method: 'POST', body: { message: body } }); setReply(''); await loadThread(sel); loadList(); } catch (e) { flash(e.message); } finally { setSending(false); }
   };
-  const setConvStatus = async (st) => {
-    try { await apiFetch(`/admin/chat/${sel}/status`, { token, method: 'POST', body: { status: st } }); flash(st === 'closed' ? tt('Konvèsasyon an fèmen.') : tt('Konvèsasyon an relouvri.')); setSel(null); setThread(null); loadList(); } catch (e) { flash(e.message); }
+  const act = async (path, body, msg) => {
+    try { await apiFetch(`/admin/chat/${sel}/${path}`, { token, method: 'POST', body }); if (msg) flash(msg); await loadThread(sel); loadList(); return true; } catch (e) { flash(e.message); return false; }
+  };
+  const doTransfer = async () => {
+    const ok = await act('transfer', tr, tt('Konvèsasyon an transfere.'));
+    if (ok) setTr(null);
   };
   const ago = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? tt('kounye a') : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : new Date(d).toLocaleDateString(); };
   const conv = thread?.conversation;
+  const sel2 = { border: `1px solid ${C.border}` };
   return (
     <div className="fadein">
       <PageHead icon={MessageCircle} title={tt('Chat an dirèk')} sub={tt('Mesaj vizitè ak kliyan voye nan bul chat sit la. Reponn isit la — yo wè repons lan touswit (epi pa imèl si yo te bay youn).')} />
-      <div className="bg-white rounded-xl overflow-hidden grid md:grid-cols-[320px_1fr]" style={{ border: `1px solid ${C.border}`, height: 'calc(100vh - 230px)', minHeight: 480 }}>
+      <div className="bg-white rounded-xl overflow-hidden grid md:grid-cols-[330px_1fr]" style={{ border: `1px solid ${C.border}`, height: 'calc(100vh - 230px)', minHeight: 520 }}>
         <div className="flex flex-col min-h-0" style={{ borderRight: `1px solid ${C.border}` }}>
-          <div className="flex gap-1 p-2" style={{ borderBottom: `1px solid ${C.border}` }}>
-            {[['open', 'Ouvè'], ['closed', 'Fèmen@@tab']].map(([k, l]) => (
-              <button key={k} onClick={() => { setStatus(k); setSel(null); setThread(null); }} className="flex-1 py-1.5 rounded-lg text-sm font-semibold" style={status === k ? { background: C.navy, color: '#fff' } : { color: C.muted }}>{tt(l)}</button>
-            ))}
+          <div className="p-2 space-y-2" style={{ borderBottom: `1px solid ${C.border}` }}>
+            <div className="flex gap-1">
+              {[['open', 'Ouvè'], ['closed', 'Fèmen@@tab']].map(([k, l]) => (
+                <button key={k} onClick={() => { setStatus(k); setSel(null); setThread(null); }} className="flex-1 py-1.5 rounded-lg text-sm font-semibold" style={status === k ? { background: C.navy, color: '#fff' } : { color: C.muted }}>{tt(l)}</button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <select value={view} onChange={(e) => setView(e.target.value)} className="h-8 rounded-lg px-2 text-xs bg-white" style={sel2}>
+                <option value="all">{tt('Tout konvèsasyon yo')}</option><option value="mine">{tt('Pa m yo')}</option><option value="unassigned">{tt('Pa asiyen')}</option>
+              </select>
+              <select value={dep} onChange={(e) => setDep(e.target.value)} className="h-8 rounded-lg px-2 text-xs bg-white" style={sel2}>
+                <option value="">{tt('Tout depatman')}</option>{CHAT_DEPS.map((d) => <option key={d} value={d}>{tt(CHAT_DEP_LABEL[d])}</option>)}
+              </select>
+            </div>
           </div>
           <div className="flex-1 overflow-y-auto">
             {list.length === 0 ? <p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tt('Pa gen konvèsasyon.')}</p> : list.map((c) => (
@@ -1037,6 +1066,7 @@ function LiveChatPage({ token, flash, onUnread }) {
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center justify-between gap-2"><span className={`text-sm truncate ${c.unread ? 'font-bold' : 'font-semibold'}`} style={{ color: C.ink }}>{c.name || tt('Vizitè')}{c.userId ? ' · ' + tt('kliyan') : ''}</span><span className="text-[11px] shrink-0" style={{ color: C.muted }}>{ago(c.lastMessageAt)}</span></span>
                   <span className="flex items-center gap-2"><span className="text-xs truncate flex-1" style={{ color: c.unread ? C.ink : C.muted }}>{c.last?.sender === 'agent' ? tt('Ou') + ': ' : ''}{c.last?.body}</span>{c.unread ? <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-bold text-white flex items-center justify-center" style={{ background: '#E11D48' }}>{c.unread}</span> : null}</span>
+                  <span className="mt-1 flex items-center gap-1.5"><DepChip dep={c.department} /><span className="text-[10.5px] truncate" style={{ color: c.assignedToName ? C.ink : '#B45309' }}>{c.assignedToName ? `👤 ${c.assignedToName.split(' ')[0]}` : tt('Pa asiyen')}</span></span>
                 </span>
               </button>
             ))}
@@ -1047,19 +1077,47 @@ function LiveChatPage({ token, flash, onUnread }) {
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8" style={{ color: C.muted }}><MessageCircle size={34} /><p className="mt-3 text-sm">{tt('Chwazi yon konvèsasyon.')}</p></div>
           ) : (
             <>
-              <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: `1px solid ${C.border}` }}>
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold text-sm" style={{ color: C.ink }}>{conv.name || tt('Vizitè')} {conv.user ? <span className="font-normal" style={{ color: C.muted }}>· {conv.user.fullName} ({conv.user.clientId})</span> : null}</p>
-                  <p className="text-xs truncate" style={{ color: C.muted }}>{[conv.email, conv.user?.phone, conv.lang?.toUpperCase(), conv.page].filter(Boolean).join(' · ')}</p>
+              <div className="px-4 py-3" style={{ borderBottom: `1px solid ${C.border}` }}>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold text-sm" style={{ color: C.ink }}>{conv.name || tt('Vizitè')} {conv.user ? <span className="font-normal" style={{ color: C.muted }}>· {conv.user.fullName} ({conv.user.clientId})</span> : null}</p>
+                    <p className="text-xs truncate" style={{ color: C.muted }}>{[conv.email, conv.user?.phone, conv.lang?.toUpperCase(), conv.page].filter(Boolean).join(' · ')}</p>
+                  </div>
+                  {conv.assignedToId !== me?.id && <button onClick={() => act('assign', {}, tt('Ou pran konvèsasyon an an chaj.'))} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold" style={{ border: `1px solid ${C.border}`, color: C.ink }}>{tt('Pran an chaj')}</button>}
+                  <button onClick={() => setTr(tr ? null : { department: conv.department, assignedToId: '', note: '' })} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5" style={tr ? { background: C.navy, color: '#fff' } : { border: `1px solid ${C.border}`, color: C.ink }}><ArrowLeftRight size={14} />{tt('Transfere')}</button>
+                  {conv.status === 'open'
+                    ? <button onClick={async () => { if (await act('status', { status: 'closed' }, tt('Konvèsasyon an fèmen.'))) { setSel(null); setThread(null); } }} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold" style={{ border: `1px solid ${C.border}`, color: C.ink }}>{tt('Fèmen')}</button>
+                    : <button onClick={() => act('status', { status: 'open' }, tt('Konvèsasyon an relouvri.'))} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: C.navy }}>{tt('Relouvri')}</button>}
                 </div>
-                {conv.status === 'open'
-                  ? <button onClick={() => setConvStatus('closed')} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold" style={{ border: `1px solid ${C.border}`, color: C.ink }}>{tt('Fèmen')}</button>
-                  : <button onClick={() => setConvStatus('open')} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: C.navy }}>{tt('Relouvri')}</button>}
+                <div className="mt-2 flex items-center gap-2 text-xs" style={{ color: C.muted }}><DepChip dep={conv.department} /><span>{conv.assignedToName ? `${tt('Asiyen bay')} ${conv.assignedToName}` : tt('Pa asiyen')}</span></div>
+                {tr && (
+                  <div className="mt-3 rounded-xl p-3 space-y-2" style={{ background: '#F5F8FC', border: `1px solid ${C.border}` }}>
+                    <p className="text-xs font-bold" style={{ color: C.ink }}>{tt('Transfere konvèsasyon an')}</p>
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      <label className="text-[11px] font-semibold" style={{ color: C.muted }}>{tt('Depatman')}
+                        <select value={tr.department} onChange={(e) => setTr({ ...tr, department: e.target.value })} className="mt-1 w-full h-9 rounded-lg px-2 text-sm bg-white" style={sel2}>{CHAT_DEPS.map((d) => <option key={d} value={d}>{tt(CHAT_DEP_LABEL[d])}</option>)}</select>
+                      </label>
+                      <label className="text-[11px] font-semibold" style={{ color: C.muted }}>{tt('Ajan (opsyonèl)')}
+                        <select value={tr.assignedToId} onChange={(e) => setTr({ ...tr, assignedToId: e.target.value })} className="mt-1 w-full h-9 rounded-lg px-2 text-sm bg-white" style={sel2}><option value="">{tt('Nenpòt moun nan depatman an')}</option>{team.map((u) => <option key={u.id} value={u.id}>{u.fullName}{u.role === 'admin' ? ' (admin)' : ''}</option>)}</select>
+                      </label>
+                    </div>
+                    <textarea value={tr.note} onChange={(e) => setTr({ ...tr, note: e.target.value })} rows={2} maxLength={2000} placeholder={tt('Nòt pou kolèg la (vizitè a pa wè l)')} className="w-full px-3 py-2 rounded-lg text-sm resize-none bg-white" style={sel2} />
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px]" style={{ color: C.muted }}>{tr.department !== conv.department ? tt('Kliyan an ap wè yon mesaj ki di li transfere bay nouvo sèvis la.') : ''}</p>
+                      <div className="flex gap-2 shrink-0"><button onClick={() => setTr(null)} className="px-3 py-1.5 rounded-lg text-sm" style={{ color: C.muted }}>{tt('Anile')}</button><button onClick={doTransfer} disabled={tr.department === conv.department && !tr.assignedToId} className="bp-btn px-3 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.navy }}>{tt('Transfere')}</button></div>
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2.5" style={{ background: '#F7F9FC' }}>
                 {thread.messages.map((m) => {
-                  const mine = m.sender === 'agent';
                   if (m.sender === 'system') return <p key={m.id} className="text-center text-[11.5px] italic px-6" style={{ color: C.muted }}>{tt('Mesaj otomatik')}: {m.body}</p>;
+                  if (m.sender === 'note') return (
+                    <div key={m.id} className="mx-auto max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap" style={{ background: '#FEF6D8', border: '1px solid #F5DD8B', color: '#5B4300' }}>
+                      <p className="text-[10.5px] font-bold uppercase tracking-wide mb-0.5" style={{ color: '#946200' }}>🔒 {tt('Nòt entèn')} · {m.agentName || ''} · {new Date(m.createdAt).toLocaleString()}</p>{m.body}
+                    </div>
+                  );
+                  const mine = m.sender === 'agent';
                   return (
                     <div key={m.id} className={`flex ${mine ? 'justify-end' : ''}`}>
                       <div className="max-w-[75%]">
@@ -1071,9 +1129,16 @@ function LiveChatPage({ token, flash, onUnread }) {
                 })}
                 <div ref={endRef} />
               </div>
-              <div className="p-3 flex gap-2 items-end" style={{ borderTop: `1px solid ${C.border}` }}>
-                <textarea value={reply} onChange={(e) => setReply(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} rows={2} maxLength={2000} placeholder={tt('Ekri repons ou… (Enter pou voye)')} className="flex-1 px-3 py-2 rounded-lg text-sm resize-none" style={{ border: `1px solid ${C.border}` }} />
-                <button onClick={send} disabled={sending || !reply.trim()} className="bp-btn h-10 px-4 rounded-lg text-sm font-semibold text-white flex items-center gap-1.5 disabled:opacity-50" style={{ background: C.navy }}><Send size={14} />{tt('Voye')}</button>
+              <div className="p-3" style={{ borderTop: `1px solid ${C.border}`, background: mode === 'note' ? '#FFFBEB' : '#fff' }}>
+                <div className="flex gap-1 mb-2">
+                  {[['public', 'Repons piblik'], ['note', 'Nòt entèn']].map(([k, l]) => (
+                    <button key={k} onClick={() => setMode(k)} className="px-3 py-1 rounded-full text-xs font-semibold" style={mode === k ? (k === 'note' ? { background: '#F5DD8B', color: '#5B4300' } : { background: C.navy, color: '#fff' }) : { color: C.muted }}>{k === 'note' ? '🔒 ' : ''}{tt(l)}</button>
+                  ))}
+                </div>
+                <div className="flex gap-2 items-end">
+                  <textarea value={reply} onChange={(e) => setReply(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} rows={2} maxLength={2000} placeholder={mode === 'note' ? tt('Nòt pou ekip la sèlman — kliyan an pa wè l') : tt('Ekri repons ou… (Enter pou voye)')} className="flex-1 px-3 py-2 rounded-lg text-sm resize-none bg-white" style={{ border: `1px solid ${mode === 'note' ? '#F5DD8B' : C.border}` }} />
+                  <button onClick={send} disabled={sending || !reply.trim()} className="bp-btn h-10 px-4 rounded-lg text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50" style={mode === 'note' ? { background: '#F5DD8B', color: '#5B4300' } : { background: C.navy, color: '#fff' }}><Send size={14} />{mode === 'note' ? tt('Ajoute nòt') : tt('Voye')}</button>
+                </div>
               </div>
             </>
           )}
@@ -3399,7 +3464,7 @@ export default function BlicPayAdmin() {
           {nav === 'reconciliation' && <ReconciliationPage token={token} flash={flash} />}
           {nav === 'audit' && <AuditPage token={token} flash={flash} />}
           {nav === 'leads' && <BusinessLeadsPage token={token} flash={flash} />}
-          {nav === 'chat' && <LiveChatPage token={token} flash={flash} onUnread={setChatUnread} />}
+          {nav === 'chat' && <LiveChatPage token={token} flash={flash} onUnread={setChatUnread} me={admin} />}
 
           {nav === 'kyc' && (
             <div className="fadein">
