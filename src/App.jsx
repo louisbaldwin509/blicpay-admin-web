@@ -5,6 +5,7 @@ import {
   AlertCircle, ChevronRight, ChevronLeft, Search, RefreshCw, ArrowDownLeft,
   PiggyBank, HandCoins, FileText, User, Phone, Lock, KeyRound, BadgeCheck, Eye, TrendingUp, UserPlus, Mail,
   ShieldAlert, Scale, ScrollText, Gauge, Filter, Download, Landmark, Calendar, MapPin, Activity, ArrowUpRight, Inbox, Settings, MessageCircle, Send, StickyNote,
+  Zap, Trash2, Plus,
 } from 'lucide-react';
 
 import { ADMIN_DICT } from './i18n/adminDict.js';
@@ -1001,6 +1002,69 @@ function DepChip({ dep }) {
   const col = CHAT_DEP_COLOR[dep] || C.muted;
   return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap" style={{ background: `${col}14`, color: col }}>{tt(CHAT_DEP_LABEL[dep] || dep)}</span>;
 }
+const WEEK = [[1, 'Len'], [2, 'Mad'], [3, 'Mèk'], [4, 'Jed'], [5, 'Van'], [6, 'Sam'], [0, 'Dim']];
+function ChatSettingsPanel({ cfg, setCfg, macros, token, flash, reloadMacros, onSaved }) {
+  const box = { border: `1px solid ${C.border}` };
+  const save = async () => {
+    try { const r = await apiFetch('/admin/chat-settings', { token, method: 'PUT', body: { mode: cfg.mode, days: cfg.days, start: cfg.start, end: cfg.end } }); onSaved(r); flash(tt('Paramèt yo anrejistre.')); } catch (e) { flash(e.message); }
+  };
+  const addMacro = async () => {
+    try { await apiFetch('/admin/chat-macros', { token, method: 'POST', body: { title: cfg.nt, body: cfg.nb } }); setCfg({ ...cfg, nt: '', nb: '' }); reloadMacros(); flash(tt('Repons lan ajoute.')); } catch (e) { flash(e.message); }
+  };
+  const delMacro = async (id) => {
+    try { await apiFetch(`/admin/chat-macros/${id}`, { token, method: 'DELETE' }); reloadMacros(); } catch (e) { flash(e.message); }
+  };
+  return (
+    <div className="bg-white rounded-xl p-4 mb-4" style={box}>
+      <div className="flex gap-1 mb-4">
+        {[['hours', 'Orè & disponiblite', Clock], ['macros', 'Repons rapid', Zap]].map(([k, l, I]) => (
+          <button key={k} onClick={() => setCfg({ ...cfg, tab: k })} className="px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5" style={cfg.tab === k ? { background: C.navy, color: '#fff' } : { color: C.muted }}><I size={14} />{tt(l)}</button>
+        ))}
+      </div>
+      {cfg.tab === 'hours' ? (
+        <div className="space-y-4">
+          <div className="grid sm:grid-cols-3 gap-2">
+            {[['auto', 'Otomatik (dapre orè a)'], ['online', 'Toujou an liy'], ['offline', 'Pa an liy']].map(([k, l]) => (
+              <button key={k} onClick={() => setCfg({ ...cfg, mode: k })} className="text-left px-3 py-2.5 rounded-lg text-sm font-semibold" style={cfg.mode === k ? { border: `2px solid ${C.navy}`, color: C.navy, background: '#F5F8FC' } : { ...box, color: C.ink }}>{tt(l)}</button>
+            ))}
+          </div>
+          <div style={{ opacity: cfg.mode === 'auto' ? 1 : 0.45 }}>
+            <p className="text-xs font-semibold mb-2" style={{ color: C.muted }}>{tt('Jou travay')} · {tt('lè Pòtoprens')}</p>
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {WEEK.map(([d, l]) => { const on = cfg.days.includes(d); return (
+                <button key={d} disabled={cfg.mode !== 'auto'} onClick={() => setCfg({ ...cfg, days: on ? cfg.days.filter((x) => x !== d) : [...cfg.days, d] })} className="w-12 h-9 rounded-lg text-sm font-semibold" style={on ? { background: C.navy, color: '#fff' } : { ...box, color: C.muted }}>{tt(l)}</button>
+              ); })}
+            </div>
+            <div className="flex items-center gap-2 text-sm" style={{ color: C.ink }}>
+              <input type="time" disabled={cfg.mode !== 'auto'} value={cfg.start} onChange={(e) => setCfg({ ...cfg, start: e.target.value })} className="h-9 px-2 rounded-lg" style={box} />
+              <span style={{ color: C.muted }}>→</span>
+              <input type="time" disabled={cfg.mode !== 'auto'} value={cfg.end} onChange={(e) => setCfg({ ...cfg, end: e.target.value })} className="h-9 px-2 rounded-lg" style={box} />
+            </div>
+          </div>
+          <p className="text-xs" style={{ color: C.muted }}>{tt('Lè chat la pa an liy, vizitè yo ka toujou ekri: yo wè « Nou pral reponn ou pa imèl ».')}</p>
+          <button onClick={save} className="bp-btn h-9 px-4 rounded-lg text-sm font-semibold text-white" style={{ background: C.navy }}>{tt('Anrejistre')}</button>
+        </div>
+      ) : (
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {macros.map((m) => (
+              <div key={m.id} className="rounded-lg px-3 py-2 flex gap-2" style={box}>
+                <div className="flex-1 min-w-0"><p className="text-sm font-semibold" style={{ color: C.ink }}>/{m.title}</p><p className="text-xs line-clamp-2" style={{ color: C.muted }}>{m.body}</p></div>
+                <button onClick={() => delMacro(m.id)} title={tt('Efase')} className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" style={{ color: '#B91C1C' }}><Trash2 size={15} /></button>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2">
+            <input value={cfg.nt} onChange={(e) => setCfg({ ...cfg, nt: e.target.value })} maxLength={80} placeholder={tt('Tit (egz. Rechaj MonCash)')} className="w-full h-9 px-3 rounded-lg text-sm" style={box} />
+            <textarea value={cfg.nb} onChange={(e) => setCfg({ ...cfg, nb: e.target.value })} rows={4} maxLength={2000} placeholder={tt('Tèks repons lan. Mete {nom} pou non kliyan an.')} className="w-full px-3 py-2 rounded-lg text-sm resize-none" style={box} />
+            <button onClick={addMacro} disabled={!cfg.nt.trim() || !cfg.nb.trim()} className="bp-btn h-9 px-4 rounded-lg text-sm font-semibold text-white flex items-center gap-1.5 disabled:opacity-50" style={{ background: C.navy }}><Plus size={14} />{tt('Ajoute repons lan')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LiveChatPage({ token, flash, onUnread, me }) {
   const [status, setStatus] = useState('open');
   const [view, setView] = useState('all');
@@ -1014,6 +1078,21 @@ function LiveChatPage({ token, flash, onUnread, me }) {
   const [sending, setSending] = useState(false);
   const [tr, setTr] = useState(null); // { department, assignedToId, note }
   const endRef = React.useRef(null);
+  const [macros, setMacros] = useState([]);
+  const [pick, setPick] = useState(0); // liy ki chwazi nan lis "/"
+  const [showMacros, setShowMacros] = useState(false);
+  const [cfg, setCfg] = useState(null); // panèl paramèt (orè + repons)
+  const [online, setOnline] = useState(null);
+  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
+  const loadMacros = () => apiFetch('/admin/chat-macros', { token }).then((r) => setMacros(r.macros || [])).catch(() => {});
+  const loadCfg = () => apiFetch('/admin/chat-settings', { token }).then((r) => { setCfg((c) => (c ? { ...c, ...r.settings } : null)); setOnline(r.online); return r; }).catch(() => {});
+  React.useEffect(() => { loadMacros(); loadCfg(); }, []);
+  const slash = mode === 'public' && reply.startsWith('/') && !reply.includes('\n') ? reply.slice(1).toLowerCase() : null;
+  const matches = slash === null && !showMacros ? [] : macros.filter((m) => !slash || m.title.toLowerCase().includes(slash) || m.body.toLowerCase().includes(slash)).slice(0, 8);
+  const applyMacro = (m) => {
+    const first = (conv?.name || '').split(' ')[0];
+    setReply(m.body.replace(/\{nom\}/gi, first)); setShowMacros(false); setPick(0);
+  };
   const loadList = async () => {
     try { const r = await apiFetch(`/admin/chat?status=${status}&view=${view}${dep ? `&department=${dep}` : ''}`, { token }); setList(r.conversations); onUnread?.(r.unreadTotal); } catch (e) { flash(e.message); }
   };
@@ -1041,7 +1120,14 @@ function LiveChatPage({ token, flash, onUnread, me }) {
   const sel2 = { border: `1px solid ${C.border}` };
   return (
     <div className="fadein">
-      <PageHead icon={MessageCircle} title={tt('Chat an dirèk')} sub={tt('Mesaj vizitè ak kliyan voye nan bul chat sit la. Reponn isit la — yo wè repons lan touswit (epi pa imèl si yo te bay youn).')} />
+      <PageHead icon={MessageCircle} title={tt('Chat an dirèk')} sub={tt('Mesaj vizitè ak kliyan voye nan bul chat sit la. Reponn isit la — yo wè repons lan touswit (epi pa imèl si yo te bay youn).')} right={(
+        <div className="flex items-center gap-2 flex-wrap">
+          {online !== null && <span className="h-9 px-3 rounded-lg text-sm font-semibold flex items-center gap-2" style={{ background: online ? '#E8F7EE' : '#F1F5F9', color: online ? '#15803D' : C.muted }}><span className="w-2 h-2 rounded-full" style={{ background: online ? '#22C55E' : '#94A3B8' }} />{online ? tt('Chat la an liy') : tt('Chat la pa an liy')}</span>}
+          {perm !== 'granted' && perm !== 'denied' && <button onClick={() => Notification.requestPermission().then(setPerm)} className="bp-btn h-9 px-3 rounded-lg text-sm font-semibold flex items-center gap-1.5" style={{ border: `1px solid ${C.border}`, color: C.ink }}><Bell size={14} />{tt('Aktive alèt yo')}</button>}
+          <button onClick={() => { if (cfg) setCfg(null); else loadCfg().then((r) => r && setCfg({ ...r.settings, tab: 'hours', nt: '', nb: '' })); }} className="bp-btn h-9 px-3 rounded-lg text-sm font-semibold flex items-center gap-1.5" style={cfg ? { background: C.navy, color: '#fff' } : { border: `1px solid ${C.border}`, color: C.ink }}><Settings size={14} />{tt('Paramèt chat')}</button>
+        </div>
+      )} />
+      {cfg && <ChatSettingsPanel cfg={cfg} setCfg={setCfg} macros={macros} token={token} flash={flash} reloadMacros={loadMacros} onSaved={(r) => setOnline(r.online)} />}
       <div className="bg-white rounded-xl overflow-hidden grid md:grid-cols-[330px_1fr]" style={{ border: `1px solid ${C.border}`, height: 'calc(100vh - 230px)', minHeight: 520 }}>
         <div className="flex flex-col min-h-0" style={{ borderRight: `1px solid ${C.border}` }}>
           <div className="p-2 space-y-2" style={{ borderBottom: `1px solid ${C.border}` }}>
@@ -1135,8 +1221,28 @@ function LiveChatPage({ token, flash, onUnread, me }) {
                     <button key={k} onClick={() => setMode(k)} className="px-3 py-1 rounded-full text-xs font-semibold" style={mode === k ? (k === 'note' ? { background: '#F5DD8B', color: '#5B4300' } : { background: C.navy, color: '#fff' }) : { color: C.muted }}>{k === 'note' ? <StickyNote size={12} className="inline -mt-0.5 mr-1" /> : null}{tt(l)}</button>
                   ))}
                 </div>
-                <div className="flex gap-2 items-end">
-                  <textarea value={reply} onChange={(e) => setReply(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} rows={2} maxLength={2000} placeholder={mode === 'note' ? tt('Nòt pou ekip la sèlman — kliyan an pa wè l') : tt('Ekri repons ou… (Enter pou voye)')} className="flex-1 px-3 py-2 rounded-lg text-sm resize-none bg-white" style={{ border: `1px solid ${mode === 'note' ? '#F5DD8B' : C.border}` }} />
+                <div className="flex gap-2 items-end relative">
+                  {matches.length > 0 && (
+                    <div className="absolute left-0 right-0 bottom-full mb-2 bg-white rounded-xl overflow-hidden z-20" style={{ border: `1px solid ${C.border}`, boxShadow: '0 12px 32px -12px rgba(15,23,42,.35)' }}>
+                      <p className="px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wide flex items-center gap-1" style={{ color: C.muted, background: '#F7F9FC' }}><Zap size={11} />{tt('Repons rapid')} · {tt('↑↓ pou chwazi, Enter pou mete l')}</p>
+                      {matches.map((m, i) => (
+                        <button key={m.id} onMouseDown={(e) => { e.preventDefault(); applyMacro(m); }} className="w-full text-left px-3 py-2 block" style={{ background: i === pick ? '#EEF4FB' : '#fff', borderTop: `1px solid ${C.border}` }}>
+                          <span className="block text-sm font-semibold" style={{ color: C.ink }}>/{m.title}</span>
+                          <span className="block text-xs truncate" style={{ color: C.muted }}>{m.body}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <button onClick={() => { setShowMacros((v) => !v); setPick(0); }} title={tt('Repons rapid')} className="h-10 w-10 shrink-0 rounded-lg flex items-center justify-center" style={{ border: `1px solid ${C.border}`, color: showMacros ? '#fff' : C.navy, background: showMacros ? C.navy : '#fff' }}><Zap size={16} /></button>
+                  <textarea value={reply} onChange={(e) => { setReply(e.target.value); setPick(0); }} onKeyDown={(e) => {
+                    if (matches.length) {
+                      if (e.key === 'ArrowDown') { e.preventDefault(); setPick((p) => (p + 1) % matches.length); return; }
+                      if (e.key === 'ArrowUp') { e.preventDefault(); setPick((p) => (p - 1 + matches.length) % matches.length); return; }
+                      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); applyMacro(matches[Math.min(pick, matches.length - 1)]); return; }
+                      if (e.key === 'Escape') { setShowMacros(false); if (slash !== null) setReply(''); return; }
+                    }
+                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+                  }} rows={2} maxLength={2000} placeholder={mode === 'note' ? tt('Nòt pou ekip la sèlman — kliyan an pa wè l') : tt('Ekri repons ou… (tape / pou repons rapid)')} className="flex-1 px-3 py-2 rounded-lg text-sm resize-none bg-white" style={{ border: `1px solid ${mode === 'note' ? '#F5DD8B' : C.border}` }} />
                   <button onClick={send} disabled={sending || !reply.trim()} className="bp-btn h-10 px-4 rounded-lg text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50" style={mode === 'note' ? { background: '#F5DD8B', color: '#5B4300' } : { background: C.navy, color: '#fff' }}><Send size={14} />{mode === 'note' ? tt('Ajoute nòt') : tt('Voye')}</button>
                 </div>
               </div>
@@ -1494,8 +1600,25 @@ export default function BlicPayAdmin() {
   React.useEffect(() => {
     if (!token) return undefined;
     const pull = () => apiFetch('/admin/chat?status=open', { token }).then((r) => setChatUnread(r.unreadTotal || 0)).catch(() => {});
-    pull(); const iv = setInterval(pull, 30000); return () => clearInterval(iv);
+    pull(); const iv = setInterval(pull, 15000); return () => clearInterval(iv);
   }, [token]);
+  // Alèt: son + notifikasyon navigatè + tit onglet la lè gen nouvo mesaj chat
+  const prevUnread = React.useRef(null);
+  React.useEffect(() => {
+    const prev = prevUnread.current; prevUnread.current = chatUnread;
+    document.title = chatUnread ? `(${chatUnread}) BLICPay Admin` : 'BLICPay Admin';
+    if (prev === null || chatUnread <= prev) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [880, 1320].forEach((f, i) => { const o = ctx.createOscillator(); const g = ctx.createGain(); o.frequency.value = f; o.connect(g); g.connect(ctx.destination); const t = ctx.currentTime + i * 0.16; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15); o.start(t); o.stop(t + 0.16); });
+    } catch { /* son pa disponib */ }
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+        const n = new Notification(tt('Nouvo mesaj chat'), { body: tt('Yon kliyan ap tann repons ou.'), tag: 'bp-chat' });
+        n.onclick = () => { window.focus(); setNav('chat'); n.close(); };
+      }
+    } catch { /* */ }
+  }, [chatUnread]);
   const [loadingSupport, setLoadingSupport] = useState(false);
 
   function flash(msg) {
