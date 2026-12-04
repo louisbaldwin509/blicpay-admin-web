@@ -5,7 +5,7 @@ import {
   AlertCircle, ChevronRight, ChevronLeft, Search, RefreshCw, ArrowDownLeft,
   PiggyBank, HandCoins, FileText, User, Phone, Lock, KeyRound, BadgeCheck, Eye, TrendingUp, UserPlus, Mail,
   ShieldAlert, Scale, ScrollText, Gauge, Filter, Download, Landmark, Calendar, MapPin, Activity, ArrowUpRight, Inbox, Settings, MessageCircle, Send, StickyNote,
-  Zap, Trash2, Plus,
+  Zap, Trash2, Plus, Gift, PauseCircle, PlayCircle,
 } from 'lucide-react';
 
 import { ADMIN_DICT } from './i18n/adminDict.js';
@@ -1254,6 +1254,114 @@ function LiveChatPage({ token, flash, onUnread, me }) {
   );
 }
 
+const SVC_STATUS = { success: ['Reyisi', '#15803D', '#E8F7EE'], processing: ['Ap trete', '#B45309', '#FEF3C7'], refunded: ['Ranbouse@@status', '#64748B', '#F1F5F9'] };
+function ServicesAdminPage({ token, flash }) {
+  const [bal, setBal] = useState(null); // { sandbox, balance, spendableUsd } | { error }
+  const [st, setSt] = useState(null);
+  const [limit, setLimit] = useState('');
+  const [orders, setOrders] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [f, setF] = useState({ status: '', kind: '', q: '' });
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(null);
+  const box = { border: `1px solid ${C.border}` };
+  const loadBal = () => apiFetch('/admin/services/balance', { token }).then(setBal).catch((e) => setBal({ error: e.message }));
+  const loadSettings = () => apiFetch('/admin/services/settings', { token }).then((r) => { setSt(r.settings); setLimit(String(r.settings.dailyLimitHtg)); }).catch((e) => flash(e.message));
+  async function load() {
+    setLoading(true);
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
+    try { const r = await apiFetch(`/admin/services/orders${qs ? `?${qs}` : ''}`, { token }); setOrders(r.orders || []); setStats(r.stats || null); } catch (e) { flash(e.message); } finally { setLoading(false); }
+  }
+  React.useEffect(() => { loadBal(); loadSettings(); }, []);
+  React.useEffect(() => { load(); }, [f.status, f.kind]);
+  const save = async (data, msg) => {
+    try { const r = await apiFetch('/admin/services/settings', { token, method: 'PUT', body: data }); setSt(r.settings); setLimit(String(r.settings.dailyLimitHtg)); flash(msg); } catch (e) { flash(e.message); }
+  };
+  const check = async (o, forceRefund) => {
+    if (forceRefund && !window.confirm(tt('Ranbouse kliyan an?') + ` ${o.totalHtg} HTG`)) return;
+    setBusy(o.id);
+    try { const r = await apiFetch(`/admin/services/orders/${o.id}/check`, { token, method: 'POST', body: forceRefund ? { forceRefund: true } : {} }); flash(r.message || tt('Fini.')); load(); } catch (e) { flash(e.message); } finally { setBusy(null); }
+  };
+  const money = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} HTG`;
+  const usd = (n) => `$${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const balUsd = bal?.balance?.balance;
+  const low = balUsd != null && balUsd < 50;
+  return (
+    <div className="fadein">
+      <PageHead icon={Gift} title={tt('Rechaj & kat kado')} sub={tt('Acha kliyan yo fè ak Reloadly, lajan ki sou kont Reloadly la, ak limit yo.')}
+        right={<button onClick={() => { loadBal(); load(); }} className="bp-btn h-9 px-3 rounded-lg text-sm font-semibold flex items-center gap-1.5" style={{ ...box, color: C.ink }}><RefreshCw size={14} />{tt('Rafrechi')}</button>} />
+      <div className="grid md:grid-cols-4 gap-3 mb-4">
+        <div className="bg-white rounded-xl p-4 md:col-span-1" style={{ ...box, ...(low ? { borderColor: '#FCA5A5', background: '#FFF7F7' } : {}) }}>
+          <p className="text-xs font-semibold flex items-center gap-1.5" style={{ color: C.muted }}>{tt('Kont Reloadly')}
+            {bal?.sandbox != null && <span className="px-1.5 py-0.5 rounded text-[10px] font-bold" style={bal.sandbox ? { background: '#FEF3C7', color: '#92400E' } : { background: '#E8F7EE', color: '#15803D' }}>{bal.sandbox ? tt('MÒD TÈS') : 'LIVE'}</span>}</p>
+          {bal?.error ? <p className="mt-2 text-sm" style={{ color: '#B91C1C' }}>{bal.error}</p> : (
+            <>
+              <p className="mt-1 text-2xl font-bold" style={{ color: low ? '#B91C1C' : C.ink }}>{balUsd != null ? usd(balUsd) : '…'}</p>
+              <p className="text-xs" style={{ color: C.muted }}>{low ? tt('Kont lan ba: kèk pwodui parèt pa disponib pou kliyan yo.') : tt('Rechaje l sou reloadly.com → Wallet.')}</p>
+            </>
+          )}
+        </div>
+        {[[tt('Lavant 24 è'), stats ? money(stats.salesHtg24h) : '…', stats ? `${stats.count24h} ${tt('acha')}` : ''], [tt('Marj estime 24 è'), stats ? money(stats.marginHtg24h) : '…', tt('Pri kliyan − pri Reloadly')], [tt('Ap tann verifikasyon'), stats ? String(stats.processing) : '…', tt('Kòmand Reloadly pa t konfime')]].map(([l, v, sub]) => (
+          <div key={l} className="bg-white rounded-xl p-4" style={box}>
+            <p className="text-xs font-semibold" style={{ color: C.muted }}>{l}</p>
+            <p className="mt-1 text-2xl font-bold" style={{ color: C.ink }}>{v}</p>
+            <p className="text-xs" style={{ color: C.muted }}>{sub}</p>
+          </div>
+        ))}
+      </div>
+      {st && (
+        <div className="bg-white rounded-xl p-4 mb-4 flex flex-col md:flex-row md:items-center gap-4" style={box}>
+          <div className="flex items-center gap-3 flex-1">
+            <span className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: st.enabled ? '#E8F7EE' : '#FEE2E2' }}>{st.enabled ? <PlayCircle size={20} color="#15803D" /> : <PauseCircle size={20} color="#B91C1C" />}</span>
+            <div>
+              <p className="text-sm font-bold" style={{ color: C.ink }}>{st.enabled ? tt('Sèvis yo aktive') : tt('Sèvis yo sispann')}</p>
+              <p className="text-xs" style={{ color: C.muted }}>{st.enabled ? tt('Kliyan yo ka achte rechaj ak kat kado.') : tt('Okenn kliyan pa ka achte pou kounye a.')}</p>
+            </div>
+            <button onClick={() => save({ enabled: !st.enabled }, st.enabled ? tt('Sèvis yo sispann.') : tt('Sèvis yo aktive.'))} className="bp-btn ml-auto md:ml-4 h-9 px-3 rounded-lg text-sm font-semibold" style={st.enabled ? { border: '1px solid #FCA5A5', color: '#B91C1C' } : { background: '#15803D', color: '#fff' }}>{st.enabled ? tt('Sispann') : tt('Aktive')}</button>
+          </div>
+          <div className="flex items-end gap-2" style={{ borderLeft: `1px solid ${C.border}`, paddingLeft: 16 }}>
+            <label className="text-xs font-semibold" style={{ color: C.muted }}>{tt('Limit pa kliyan sou 24 è (HTG)')}
+              <input value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className="mt-1 block w-40 h-9 px-3 rounded-lg text-sm" style={{ ...box, color: C.ink }} />
+            </label>
+            <button onClick={() => save({ dailyLimitHtg: Number(limit) }, tt('Limit la anrejistre.'))} disabled={!limit || Number(limit) === st.dailyLimitHtg} className="bp-btn h-9 px-3 rounded-lg text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.navy }}>{tt('Anrejistre')}</button>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2 mb-3">
+        <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="h-9 rounded-lg px-2 text-sm bg-white" style={box}><option value="">{tt('Tout sèvis')}</option><option value="airtime">{tt('Rechaj')}</option><option value="giftcard">{tt('Kat kado')}</option></select>
+        <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className="h-9 rounded-lg px-2 text-sm bg-white" style={box}><option value="">{tt('Tout estati')}</option>{Object.entries(SVC_STATUS).map(([k, [l]]) => <option key={k} value={k}>{tt(l)}</option>)}</select>
+        <div className="relative flex-1 min-w-[220px]"><Search size={15} className="absolute left-3 top-2.5" color={C.muted} /><input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && load()} placeholder={tt('Non, ID kliyan, telefòn oswa ID kòmand')} className="w-full h-9 pl-9 pr-3 rounded-lg text-sm bg-white" style={box} /></div>
+      </div>
+      <div className="bg-white rounded-xl overflow-x-auto" style={box}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+          <thead><tr><Th>{tt('Dat')}</Th><Th>{tt('Kliyan')}</Th><Th>{tt('Pwodui')}</Th><Th align="right">{tt('Total')}</Th><Th align="right">{tt('Pri Reloadly')}</Th><Th>{tt('Estati')}</Th><Th align="right">{tt('Aksyon')}</Th></tr></thead>
+          <tbody>
+            {loading ? <EmptyRow colSpan={7}>{tt('Ap chaje...')}</EmptyRow> : orders.length === 0 ? <EmptyRow colSpan={7}>{tt('Pa gen acha pou kounye a.')}</EmptyRow> : orders.map((o) => {
+              const [l, fg, bg] = SVC_STATUS[o.status] || [o.status, C.muted, '#F1F5F9'];
+              return (
+                <tr key={o.id} style={{ borderTop: `1px solid ${C.border}` }}>
+                  <td className="px-4 py-3 text-sm whitespace-nowrap" style={{ color: C.muted }}>{new Date(o.createdAt).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-sm"><p className="font-semibold" style={{ color: C.ink }}>{o.user?.fullName || '—'}</p><p className="text-xs" style={{ color: C.muted }}>{o.user?.clientId}</p></td>
+                  <td className="px-4 py-3 text-sm"><p className="font-semibold flex items-center gap-1.5" style={{ color: C.ink }}>{o.kind === 'airtime' ? <Smartphone size={14} color={C.muted} /> : <Gift size={14} color={C.muted} />}{o.productName}{o.faceValueUsd ? ` · $${o.faceValueUsd}` : ''}</p><p className="text-xs" style={{ color: C.muted }}>{o.recipientPhone ? `+${o.recipientPhone}` : o.hasCode ? tt('Kòd la livre (chifre)') : ''}{o.errorMessage ? ` · ${o.errorMessage}` : ''}</p></td>
+                  <td className="px-4 py-3 text-sm text-right font-semibold whitespace-nowrap" style={{ color: C.ink }}>{money(o.totalHtg)}<p className="text-xs font-normal" style={{ color: C.muted }}>{tt('frè')} {money(o.feeHtg)}</p></td>
+                  <td className="px-4 py-3 text-sm text-right whitespace-nowrap" style={{ color: C.muted }}>{o.costUsd != null ? usd(o.costUsd) : '—'}</td>
+                  <td className="px-4 py-3"><span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ background: bg, color: fg }}>{tt(l)}</span></td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">{o.status === 'processing' ? (
+                    <span className="inline-flex gap-1.5">
+                      <button disabled={busy === o.id} onClick={() => check(o)} className="bp-btn px-2.5 py-1 rounded-lg text-xs font-semibold disabled:opacity-50" style={{ ...box, color: C.ink }}>{tt('Verifye@@action')}</button>
+                      <button disabled={busy === o.id} onClick={() => check(o, true)} className="bp-btn px-2.5 py-1 rounded-lg text-xs font-semibold disabled:opacity-50" style={{ border: '1px solid #FCA5A5', color: '#B91C1C' }}>{tt('Ranbouse')}</button>
+                    </span>
+                  ) : <span className="text-xs" style={{ color: C.faint || C.muted }}>—</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function BusinessLeadsPage({ token, flash }) {
   const [leads, setLeads] = useState([]);
   const [counts, setCounts] = useState({});
@@ -2409,6 +2517,7 @@ export default function BlicPayAdmin() {
     { id: 'monitoring', section: 'compliance', label: tt("Siveyans & alèt"), icon: ShieldAlert, count: openAlerts, adminOnly: true },
     { id: 'kyc', section: 'compliance', label: tt("Verifikasyon KYC"), icon: ShieldCheck, count: kycSubmissions.length, onOpen: () => loadKyc(), adminOnly: true },
     { id: 'leads', section: 'ops', label: tt("Demann Antrepriz"), icon: Inbox, adminOnly: true },
+    { id: 'services', section: 'ops', label: tt("Rechaj & kat kado"), icon: Gift, adminOnly: true },
     { id: 'business', section: 'compliance', label: tt("Antrepriz (KYB)"), icon: Building2, adminOnly: true },
     { id: 'verificationRequests', section: 'compliance', label: tt("Dokiman Siplemantè"), icon: FileText, count: vrPending.length, onOpen: () => loadVerificationRequests(), adminOnly: true },
     { id: 'reconciliation', section: 'compliance', label: tt("Rekonsilyasyon"), icon: Scale, adminOnly: true },
@@ -3587,6 +3696,7 @@ export default function BlicPayAdmin() {
           {nav === 'reconciliation' && <ReconciliationPage token={token} flash={flash} />}
           {nav === 'audit' && <AuditPage token={token} flash={flash} />}
           {nav === 'leads' && <BusinessLeadsPage token={token} flash={flash} />}
+          {nav === 'services' && <ServicesAdminPage token={token} flash={flash} />}
           {nav === 'chat' && <LiveChatPage token={token} flash={flash} onUnread={setChatUnread} me={admin} />}
 
           {nav === 'kyc' && (
