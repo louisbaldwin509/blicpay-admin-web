@@ -1,6 +1,8 @@
 // Diksyonè panèl admin lan: tèks kreyòl → [français, english].
 // Kle a se tèks kreyòl EGZAK ki nan kòd la (tt("...")). "@@kontèks" = menm mo, lòt sans.
 export const ADMIN_DICT = {
+  "Kou rechaj Reloadly (%)": ["Coût recharge Reloadly (%)", "Reloadly funding cost (%)"],
+  "Frè kat bank la + diferans chanj lè w rechaje kont Reloadly la. Li ajoute sou kou chak vant.": ["Frais de la carte bancaire + écart de change quand vous rechargez Reloadly. Ajouté au coût de chaque vente.", "Bank card fee + FX spread when funding Reloadly. Added to the cost of each sale."],
   "Ranbouse@@status": ["Remboursé", "Refunded"],
   "Verifye@@action": ["Vérifier", "Check"],
   "Rechaj & kat kado": ["Recharges & cartes cadeaux", "Top-ups & gift cards"],

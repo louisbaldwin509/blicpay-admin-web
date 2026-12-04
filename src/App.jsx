@@ -1259,6 +1259,7 @@ function ServicesAdminPage({ token, flash }) {
   const [bal, setBal] = useState(null); // { sandbox, balance, spendableUsd } | { error }
   const [st, setSt] = useState(null);
   const [limit, setLimit] = useState('');
+  const [fund, setFund] = useState('');
   const [orders, setOrders] = useState([]);
   const [stats, setStats] = useState(null);
   const [f, setF] = useState({ status: '', kind: '', q: '' });
@@ -1266,7 +1267,7 @@ function ServicesAdminPage({ token, flash }) {
   const [busy, setBusy] = useState(null);
   const box = { border: `1px solid ${C.border}` };
   const loadBal = () => apiFetch('/admin/services/balance', { token }).then(setBal).catch((e) => setBal({ error: e.message }));
-  const loadSettings = () => apiFetch('/admin/services/settings', { token }).then((r) => { setSt(r.settings); setLimit(String(r.settings.dailyLimitHtg)); }).catch((e) => flash(e.message));
+  const loadSettings = () => apiFetch('/admin/services/settings', { token }).then((r) => { setSt(r.settings); setLimit(String(r.settings.dailyLimitHtg)); setFund(String(r.settings.fundingPct ?? 2)); }).catch((e) => flash(e.message));
   async function load() {
     setLoading(true);
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
@@ -1275,7 +1276,7 @@ function ServicesAdminPage({ token, flash }) {
   React.useEffect(() => { loadBal(); loadSettings(); }, []);
   React.useEffect(() => { load(); }, [f.status, f.kind]);
   const save = async (data, msg) => {
-    try { const r = await apiFetch('/admin/services/settings', { token, method: 'PUT', body: data }); setSt(r.settings); setLimit(String(r.settings.dailyLimitHtg)); flash(msg); } catch (e) { flash(e.message); }
+    try { const r = await apiFetch('/admin/services/settings', { token, method: 'PUT', body: data }); setSt(r.settings); setLimit(String(r.settings.dailyLimitHtg)); setFund(String(r.settings.fundingPct ?? 2)); flash(msg); } catch (e) { flash(e.message); }
   };
   const check = async (o, forceRefund) => {
     if (forceRefund && !window.confirm(tt('Ranbouse kliyan an?') + ` ${o.totalHtg} HTG`)) return;
@@ -1323,7 +1324,10 @@ function ServicesAdminPage({ token, flash }) {
             <label className="text-xs font-semibold" style={{ color: C.muted }}>{tt('Limit pa kliyan sou 24 è (HTG)')}
               <input value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className="mt-1 block w-40 h-9 px-3 rounded-lg text-sm" style={{ ...box, color: C.ink }} />
             </label>
-            <button onClick={() => save({ dailyLimitHtg: Number(limit) }, tt('Limit la anrejistre.'))} disabled={!limit || Number(limit) === st.dailyLimitHtg} className="bp-btn h-9 px-3 rounded-lg text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.navy }}>{tt('Anrejistre')}</button>
+            <label className="text-xs font-semibold" style={{ color: C.muted }} title={tt('Frè kat bank la + diferans chanj lè w rechaje kont Reloadly la. Li ajoute sou kou chak vant.')}>{tt('Kou rechaj Reloadly (%)')}
+              <input value={fund} onChange={(e) => setFund(e.target.value.replace(/[^\d.,]/g, '').replace(',', '.'))} inputMode="decimal" className="mt-1 block w-24 h-9 px-3 rounded-lg text-sm" style={{ ...box, color: C.ink }} />
+            </label>
+            <button onClick={() => save({ dailyLimitHtg: Number(limit), fundingPct: Number(fund) }, tt('Paramèt yo anrejistre.'))} disabled={!limit || fund === '' || (Number(limit) === st.dailyLimitHtg && Number(fund) === (st.fundingPct ?? 2))} className="bp-btn h-9 px-3 rounded-lg text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.navy }}>{tt('Anrejistre')}</button>
           </div>
         </div>
       )}
