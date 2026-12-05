@@ -4869,7 +4869,7 @@ export default function BlicPayAdmin() {
       {secOpen && (
         <>
           <div onClick={() => !secBusy && setSecOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(11,27,51,0.5)', zIndex: 50 }} />
-          <div className="fadein" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 'min(460px, 92vw)', background: C.card, borderRadius: 16, zIndex: 51, overflow: 'hidden', boxShadow: '0 24px 60px -20px rgba(11,31,69,.5)' }}>
+          <div className="fadein" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 'min(460px, 92vw)', maxHeight: '92vh', overflowY: 'auto', background: C.card, borderRadius: 16, zIndex: 51, boxShadow: '0 24px 60px -20px rgba(11,31,69,.5)' }}>
             <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: `1px solid ${C.border}` }}>
               <div className="flex items-center gap-2"><ShieldCheck size={17} color={C.navy} /><p className="text-[15px] font-semibold">{tt("Sekirite kont")}</p></div>
               <button onClick={() => setSecOpen(false)} className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: C.bg }} aria-label={tt("Fèmen")}><X size={14} color={C.muted} /></button>
