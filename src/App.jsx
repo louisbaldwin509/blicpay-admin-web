@@ -582,6 +582,8 @@ const RULE_LABELS = {
   rapid_cashout: 'Depo epi retrè rapid',
   structuring: 'Montan jis anba papòt la',
   unverified_inflow: 'Kont pa verifye k ap resevwa anpil',
+  pin_locked: 'PIN bloke (divinasyon posib)',
+  takeover_cashout: 'Lajan soti apre chanjman modpas',
 };
 const RULE_HELP = {
   large_tx: 'Yon sèl operasyon ≥ {0}',
@@ -589,6 +591,8 @@ const RULE_HELP = {
   rapid_cashout: 'Retrè ≥ {0}% yon depo, nan 24 è apre l',
   structuring: '≥ {0} operasyon ant {1} ak {2} nan 7 jou',
   unverified_inflow: 'Kont pa verifye ki resevwa ≥ {0} an 7 jou',
+  pin_locked: '5 PIN fo youn dèyè lòt — kont lan ka vòlè',
+  takeover_cashout: 'Transfè/retrè ≥ 10 000 HTG nan 24 è apre yon chanjman modpas',
 };
 const SEV_STYLE = { high: ['#FBEBE6', '#B5482E', 'Wo'], medium: ['#FBF0DE', '#8A6423', 'Mwayen'], low: ['#E6F0FB', '#143A73', 'Ba'] };
 const KIND_LABEL = { deposit: 'Depo@@one', withdrawal: 'Retrè@@one', transfer: 'Transfè@@one' };
@@ -691,6 +695,7 @@ function MonitoringPage({ token, flash }) {
     if (k === 'velocity') return tt(RULE_HELP.velocity, rules.VELOCITY_COUNT);
     if (k === 'rapid_cashout') return tt(RULE_HELP.rapid_cashout, Math.round(rules.RAPID_CASHOUT_RATIO * 100));
     if (k === 'structuring') return tt(RULE_HELP.structuring, rules.STRUCTURING_COUNT, money(rules.LARGE_TX * rules.STRUCTURING_MIN_RATIO), money(rules.LARGE_TX));
+    if (k === 'pin_locked' || k === 'takeover_cashout') return tt(RULE_HELP[k]);
     return tt(RULE_HELP.unverified_inflow, money(rules.UNVERIFIED_INFLOW));
   };
 

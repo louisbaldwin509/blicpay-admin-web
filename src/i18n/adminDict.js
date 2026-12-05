@@ -1,6 +1,10 @@
 // Diksyonè panèl admin lan: tèks kreyòl → [français, english].
 // Kle a se tèks kreyòl EGZAK ki nan kòd la (tt("...")). "@@kontèks" = menm mo, lòt sans.
 export const ADMIN_DICT = {
+  "PIN bloke (divinasyon posib)": ["PIN bloqué (tentative de devinette)", "PIN locked (possible guessing)"],
+  "Lajan soti apre chanjman modpas": ["Sortie d’argent après changement de mot de passe", "Money out after password change"],
+  "5 PIN fo youn dèyè lòt — kont lan ka vòlè": ["5 PIN faux d’affilée — compte peut-être volé", "5 wrong PINs in a row — account may be compromised"],
+  "Transfè/retrè ≥ 10 000 HTG nan 24 è apre yon chanjman modpas": ["Transfert/retrait ≥ 10 000 HTG dans les 24 h après un changement de mot de passe", "Transfer/withdrawal ≥ 10,000 HTG within 24h of a password change"],
   "Retire doub verifikasyon {0}? Li dwe reaktive l nan pwochen koneksyon an.": ["Retirer la double vérification de {0} ? Il devra la réactiver à sa prochaine connexion.", "Remove two-step verification for {0}? They will need to set it up again."],
   "Doub verifikasyon an retire.": ["Double vérification retirée.", "Two-step verification removed."],
   "Retire doub verifikasyon": ["Retirer la double vérification", "Remove two-step verification"],
