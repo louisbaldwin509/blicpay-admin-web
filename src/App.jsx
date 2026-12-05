@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 
 import { ADMIN_DICT } from './i18n/adminDict.js';
+import QRCode from 'qrcode';
 
 const API_BASE_URL = 'https://api.blicpayht.com';
 
@@ -967,6 +968,7 @@ const AUDIT_ACTIONS = [
   [/\/users\/:id\/block/, 'Bloke / debloke kont'],
   [/\/users\/:id\/verify/, 'Chanje verifikasyon kont'],
   [/\/users\/:id\/adjust-balance/, 'Ajiste balans'],
+  [/\/users\/:id\/totp-reset/, 'Retire doub verifikasyon'],
   [/\/kyc\/(didit\/)?:id\/approve/, 'Apwouve KYC'],
   [/\/kyc\/(didit\/)?:id\/reject/, 'Rejte KYC'],
   [/\/kyc\/didit\/:id\/refresh/, 'Rafrechi rapò KYC'],
@@ -1564,6 +1566,7 @@ export default function BlicPayAdmin() {
   const [token, setToken] = useState(null);
   const [admin, setAdmin] = useState(null);
   const [loginForm, setLoginForm] = useState({ phone: '', password: '' });
+  const [loginTotp, setLoginTotp] = useState(null); // null = pa mande; '' / '123456' = doub verifikasyon aktive
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [nav, setNav] = useState('overview');
@@ -2076,6 +2079,14 @@ export default function BlicPayAdmin() {
     } catch (err) { flash(err.message); }
   }
 
+  async function resetAgentTotp(a) {
+    if (!window.confirm(tt("Retire doub verifikasyon {0}? Li dwe reaktive l nan pwochen koneksyon an.", a.fullName))) return;
+    try {
+      await apiFetch(`/admin/users/${a.id}/totp-reset`, { method: 'POST', token });
+      flash(tt("Doub verifikasyon an retire."));
+    } catch (err) { flash(err.message); }
+  }
+
   async function deleteAgent(a) {
     if (!window.confirm(tt("Efase kont ajan {0} nèt? Aksyon sa a pa ka anile.", a.fullName))) return;
     try {
@@ -2284,11 +2295,15 @@ export default function BlicPayAdmin() {
     }
     setLoginLoading(true);
     try {
-      const r = await apiFetch('/auth/login', { method: 'POST', body: { ...loginForm, identifier: loginForm.phone } });
+      if (loginTotp !== null && !/^\d{6}$/.test(loginTotp)) { setLoginError(tt("Antre 6 chif kòd aplikasyon otantifikasyon an.")); return; }
+      const r = await apiFetch('/auth/login', { method: 'POST', body: { ...loginForm, identifier: loginForm.phone, ...(loginTotp ? { totp: loginTotp } : {}) } });
+      if (r.totpRequired) { setLoginTotp(''); return; }
+      setLoginTotp(null);
       if (r.otpRequired) { setAdminOtp({ challengeId: r.challengeId, email: r.email }); setAdminOtpCode(''); return; }
       await enterAdmin(r.token, r.user);
     } catch (err) {
       setLoginError(err.message);
+      if (loginTotp !== null) setLoginTotp('');
     } finally {
       setLoginLoading(false);
     }
@@ -2628,6 +2643,15 @@ export default function BlicPayAdmin() {
                     className="w-full rounded-xl text-[15px]" style={{ height: 48, paddingLeft: 40, paddingRight: 14, background: '#fff', border: `1px solid ${C.border}`, color: C.ink }} />
                 </div>
               </label>
+              {loginTotp !== null && (
+                <label className="block fadein" style={{ marginTop: 16 }}>
+                  <span className="block text-[13px] font-semibold mb-1.5" style={{ color: C.ink }}>{tt("Kòd aplikasyon otantifikasyon")}</span>
+                  <input autoFocus value={loginTotp} onChange={(e) => setLoginTotp(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                    inputMode="numeric" autoComplete="one-time-code" placeholder="••••••"
+                    className="w-full rounded-xl" style={{ height: 52, textAlign: 'center', fontSize: 22, letterSpacing: 10, fontWeight: 700, background: '#fff', border: `1px solid ${C.border}`, color: C.ink, ...fontMono }} />
+                  <span className="block text-[12px] mt-1.5" style={{ color: C.muted }}>{tt("Louvri Google Authenticator (oswa yon lòt aplikasyon) sou telefòn ou.")}</span>
+                </label>
+              )}
               {loginError && (
                 <div className="flex items-start gap-2 text-[13px] rounded-xl" style={{ marginTop: 14, padding: '10px 12px', background: '#FDECEA', color: '#B3261E', border: '1px solid #F7C9C4' }}>
                   <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} /> {loginError}
@@ -4601,6 +4625,10 @@ export default function BlicPayAdmin() {
                                 className="bp-btn w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: C.bg }}>
                                 <Lock size={12} color={C.muted} />
                               </button>
+                              <button onClick={(e) => { e.stopPropagation(); resetAgentTotp(a); }} title={tt("Retire doub verifikasyon")}
+                                className="bp-btn w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: C.bg }}>
+                                <Smartphone size={12} color={C.muted} />
+                              </button>
                               <button onClick={(e) => { e.stopPropagation(); deleteAgent(a); }} title={tt("Efase")}
                                 className="bp-btn w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: '#FBEBE6' }}>
                                 <X size={12} color={C.danger} />
@@ -4873,6 +4901,7 @@ export default function BlicPayAdmin() {
                   <button onClick={verifySecCode} disabled={secBusy} className="bp-btn w-full rounded-xl text-sm font-semibold text-white" style={{ height: 44, background: C.navy, opacity: secBusy ? 0.7 : 1 }}>{secBusy ? tt("Tann...") : tt("Konfime@@otp")}</button>
                 </div>
               )}
+              <TotpSection token={token} enabled={!!sec?.totpEnabled} tt={tt} onChange={(on, newToken) => { setSec((x) => ({ ...(x || {}), totpEnabled: on })); if (newToken) setToken(newToken); }} />
             </div>
           </div>
         </>
@@ -4936,6 +4965,96 @@ export default function BlicPayAdmin() {
             )}
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+// Doub verifikasyon (aplikasyon otantifikasyon) pou ekip BLICPay la.
+function TotpSection({ token, enabled, tt, onChange }) {
+  const [step, setStep] = useState('idle'); // idle | password | scan | disable
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [setup, setSetup] = useState(null);
+  const [qr, setQr] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const reset = () => { setStep('idle'); setPassword(''); setCode(''); setSetup(null); setQr(''); setErr(''); };
+  const run = async (fn) => { setErr(''); setBusy(true); try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const start = () => run(async () => {
+    const r = await apiFetch('/auth/totp/setup', { method: 'POST', token, body: { password } });
+    setSetup(r);
+    setQr(await QRCode.toDataURL(r.otpauth, { margin: 1, width: 200 }));
+    setStep('scan'); setCode('');
+  });
+  const enable = () => run(async () => {
+    const r = await apiFetch('/auth/totp/enable', { method: 'POST', token, body: { code } });
+    onChange(true, r.token); reset();
+  });
+  const disable = () => run(async () => {
+    await apiFetch('/auth/totp/disable', { method: 'POST', token, body: { password, code } });
+    onChange(false); reset();
+  });
+  const input = { height: 44, padding: '0 14px', border: `1px solid ${C.border}` };
+  const codeInput = (
+    <input value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} inputMode="numeric" placeholder="••••••"
+      className="w-full rounded-xl" style={{ height: 50, textAlign: 'center', fontSize: 22, letterSpacing: 10, fontWeight: 700, border: `1px solid ${C.border}`, ...fontMono }} />
+  );
+  return (
+    <div style={{ marginTop: 20, paddingTop: 18, borderTop: `1px solid ${C.border}` }}>
+      <div className="rounded-xl flex items-start gap-3" style={{ padding: 14, background: enabled ? '#E7F6EF' : '#FEF4E2', border: `1px solid ${enabled ? '#BFE7D4' : '#F6DCA9'}` }}>
+        {enabled ? <Check size={18} color={C.mint} style={{ flexShrink: 0, marginTop: 1 }} /> : <Smartphone size={18} color={C.amber} style={{ flexShrink: 0, marginTop: 1 }} />}
+        <div className="flex-1">
+          <p className="text-[14px] font-semibold" style={{ color: enabled ? '#0E7A54' : '#9A5F05' }}>{enabled ? tt("Doub verifikasyon aktive") : tt("Doub verifikasyon poko aktive")}</p>
+          <p className="text-[13px] mt-0.5" style={{ color: C.muted }}>{tt("Chak koneksyon mande yon kòd 6 chif ki soti nan Google Authenticator sou telefòn ou.")}</p>
+        </div>
+      </div>
+      {step === 'idle' && (
+        <button onClick={() => { setStep(enabled ? 'disable' : 'password'); setErr(''); }} className="bp-btn w-full rounded-xl text-sm font-semibold" style={{ marginTop: 12, height: 42, background: enabled ? C.bg : C.navy, color: enabled ? C.danger : '#fff', border: enabled ? `1px solid ${C.border}` : 'none' }}>
+          {enabled ? tt("Dezaktive doub verifikasyon") : tt("Aktive doub verifikasyon")}
+        </button>
+      )}
+      {step === 'password' && (
+        <div className="space-y-3" style={{ marginTop: 12 }}>
+          <label className="block"><span className="block text-[13px] font-semibold mb-1.5">{tt("Modpas aktyèl")}</span>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl text-[14.5px]" style={input} /></label>
+          {err && <p className="text-[13px] flex items-center gap-1.5" style={{ color: C.danger }}><AlertCircle size={14} /> {err}</p>}
+          <div className="flex gap-2">
+            <button onClick={reset} className="flex-1 rounded-xl text-sm font-semibold" style={{ height: 42, background: C.bg }}>{tt("Anile")}</button>
+            <button onClick={start} disabled={busy || !password} className="bp-btn flex-1 rounded-xl text-sm font-semibold text-white" style={{ height: 42, background: C.navy, opacity: busy || !password ? 0.6 : 1 }}>{busy ? tt("Tann...") : tt("Kontinye")}</button>
+          </div>
+        </div>
+      )}
+      {step === 'scan' && setup && (
+        <div className="space-y-3" style={{ marginTop: 12 }}>
+          <p className="text-[13px]" style={{ color: C.muted }}>{tt("1. Eskane QR kòd sa a ak Google Authenticator. 2. Antre kòd 6 chif ki parèt la.")}</p>
+          <div className="flex items-center gap-3">
+            {qr ? <img src={qr} alt="QR" width={132} height={132} style={{ borderRadius: 10, border: `1px solid ${C.border}` }} /> : null}
+            <div className="min-w-0">
+              <p className="text-[11.5px] font-semibold" style={{ color: C.muted }}>{tt("Oswa antre kle sa a")}</p>
+              <p className="text-[12.5px] break-all" style={{ ...fontMono, color: C.ink }}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</p>
+            </div>
+          </div>
+          {codeInput}
+          {err && <p className="text-[13px] flex items-center gap-1.5" style={{ color: C.danger }}><AlertCircle size={14} /> {err}</p>}
+          <div className="flex gap-2">
+            <button onClick={reset} className="flex-1 rounded-xl text-sm font-semibold" style={{ height: 42, background: C.bg }}>{tt("Anile")}</button>
+            <button onClick={enable} disabled={busy || code.length !== 6} className="bp-btn flex-1 rounded-xl text-sm font-semibold text-white" style={{ height: 42, background: C.navy, opacity: busy || code.length !== 6 ? 0.6 : 1 }}>{busy ? tt("Tann...") : tt("Aktive")}</button>
+          </div>
+        </div>
+      )}
+      {step === 'disable' && (
+        <div className="space-y-3" style={{ marginTop: 12 }}>
+          <label className="block"><span className="block text-[13px] font-semibold mb-1.5">{tt("Modpas aktyèl")}</span>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl text-[14.5px]" style={input} /></label>
+          <span className="block text-[13px] font-semibold">{tt("Kòd aplikasyon otantifikasyon")}</span>
+          {codeInput}
+          {err && <p className="text-[13px] flex items-center gap-1.5" style={{ color: C.danger }}><AlertCircle size={14} /> {err}</p>}
+          <div className="flex gap-2">
+            <button onClick={reset} className="flex-1 rounded-xl text-sm font-semibold" style={{ height: 42, background: C.bg }}>{tt("Anile")}</button>
+            <button onClick={disable} disabled={busy || !password || code.length !== 6} className="bp-btn flex-1 rounded-xl text-sm font-semibold text-white" style={{ height: 42, background: C.danger, opacity: busy || !password || code.length !== 6 ? 0.6 : 1 }}>{busy ? tt("Tann...") : tt("Dezaktive")}</button>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -1,6 +1,21 @@
 // Diksyonè panèl admin lan: tèks kreyòl → [français, english].
 // Kle a se tèks kreyòl EGZAK ki nan kòd la (tt("...")). "@@kontèks" = menm mo, lòt sans.
 export const ADMIN_DICT = {
+  "Retire doub verifikasyon {0}? Li dwe reaktive l nan pwochen koneksyon an.": ["Retirer la double vérification de {0} ? Il devra la réactiver à sa prochaine connexion.", "Remove two-step verification for {0}? They will need to set it up again."],
+  "Doub verifikasyon an retire.": ["Double vérification retirée.", "Two-step verification removed."],
+  "Retire doub verifikasyon": ["Retirer la double vérification", "Remove two-step verification"],
+  "Kòd aplikasyon otantifikasyon": ["Code de l’application d’authentification", "Authenticator app code"],
+  "Antre 6 chif kòd aplikasyon otantifikasyon an.": ["Entrez les 6 chiffres du code de l’application d’authentification.", "Enter the 6-digit authenticator app code."],
+  "Louvri Google Authenticator (oswa yon lòt aplikasyon) sou telefòn ou.": ["Ouvrez Google Authenticator (ou une autre application) sur votre téléphone.", "Open Google Authenticator (or another app) on your phone."],
+  "Doub verifikasyon aktive": ["Double vérification activée", "Two-step verification on"],
+  "Doub verifikasyon poko aktive": ["Double vérification pas encore activée", "Two-step verification not enabled"],
+  "Chak koneksyon mande yon kòd 6 chif ki soti nan Google Authenticator sou telefòn ou.": ["Chaque connexion demande un code à 6 chiffres de Google Authenticator sur votre téléphone.", "Every sign-in asks for a 6-digit code from Google Authenticator on your phone."],
+  "Dezaktive doub verifikasyon": ["Désactiver la double vérification", "Turn off two-step verification"],
+  "Aktive doub verifikasyon": ["Activer la double vérification", "Turn on two-step verification"],
+  "1. Eskane QR kòd sa a ak Google Authenticator. 2. Antre kòd 6 chif ki parèt la.": ["1. Scannez ce QR code avec Google Authenticator. 2. Entrez le code à 6 chiffres affiché.", "1. Scan this QR code with Google Authenticator. 2. Enter the 6-digit code shown."],
+  "Oswa antre kle sa a": ["Ou entrez cette clé", "Or enter this key"],
+  "Kontinye": ["Continuer", "Continue"],
+  "Dezaktive": ["Désactiver", "Turn off"],
   "Limit total pa kliyan / 24 è (USD)": ["Limite totale par client / 24 h (USD)", "Total limit per customer / 24h (USD)"],
   "Ladan l, kat kado / 24 è (USD)": ["Dont cartes cadeaux / 24 h (USD)", "Of which gift cards / 24h (USD)"],
   "Kou rechaj Reloadly (%)": ["Coût recharge Reloadly (%)", "Reloadly funding cost (%)"],
