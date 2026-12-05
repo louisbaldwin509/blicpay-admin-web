@@ -2381,11 +2381,13 @@ export default function BlicPayAdmin() {
     }
     setPwBusy(true);
     try {
-      await apiFetch('/auth/change-password', {
+      const r = await apiFetch('/auth/change-password', {
         method: 'POST',
         token,
         body: { currentPassword: pwForm.current, newPassword: pwForm.next },
       });
+      // Nouvo modpas → sèvè a fèmen lòt sesyon yo epi voye yon nouvo token pou sa a.
+      if (r?.token) setToken(r.token);
       setPwSuccess(true);
       setPwForm({ current: '', next: '', confirm: '' });
     } catch (err) {
