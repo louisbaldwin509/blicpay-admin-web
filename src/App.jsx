@@ -1676,6 +1676,46 @@ export default function BlicPayAdmin() {
   const [kycSubmissions, setKycSubmissions] = useState([]);
   const [loadingKyc, setLoadingKyc] = useState(false);
   const [selectedKyc, setSelectedKyc] = useState(null);
+  // Bouton "tout jele" (kill switch)
+  const [freeze, setFreeze] = useState({ frozen: false });
+  const [freezeDialog, setFreezeDialog] = useState(false);
+  const [freezeReason, setFreezeReason] = useState('');
+  const [freezeBusy, setFreezeBusy] = useState(false);
+  React.useEffect(() => {
+    if (!token || token === DEMO_TOKEN) return undefined;
+    let off = false;
+    const load = () => apiFetch('/admin/ops-freeze', { token }).then((f) => { if (!off) setFreeze(f); }).catch(() => {});
+    load();
+    const id = setInterval(load, 60000);
+    return () => { off = true; clearInterval(id); };
+  }, [token]);
+  async function setOpsFrozen(frozen) {
+    setFreezeBusy(true);
+    try {
+      const f = await apiFetch('/admin/ops-freeze', { method: 'POST', token, body: { frozen, reason: frozen ? freezeReason.trim() : null } });
+      setFreeze(f); setFreezeDialog(false); setFreezeReason('');
+      flash(frozen ? tt("Tout operasyon lajan yo jele.") : tt("Operasyon yo reprann."));
+    } catch (e) { flash(e.message); } finally { setFreezeBusy(false); }
+  }
+  // Achiv PDF Didit (konfòmite)
+  async function downloadKycPdf(refId) {
+    try {
+      const { items } = await apiFetch(`/admin/compliance-archive?refId=${encodeURIComponent(refId)}`, { token });
+      if (!items?.length) { flash(tt("Pa gen rapò PDF achive pou dosye sa a poko.")); return; }
+      const { pdf, filename } = await apiFetch(`/admin/compliance-archive/${items[0].id}/pdf`, { token });
+      const bin = atob(pdf); const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) { flash(e.message); }
+  }
+  async function backfillArchive() {
+    try {
+      const r = await apiFetch('/admin/compliance-archive/backfill', { method: 'POST', token });
+      flash(tt("{0} rapò achive sou {1}.", r.archived, r.total));
+    } catch (e) { flash(e.message); }
+  }
   const [kycDetail, setKycDetail] = useState(null);
   const [kycRejectReason, setKycRejectReason] = useState('');
   const [kycRefreshing, setKycRefreshing] = useState(false);
@@ -2707,6 +2747,17 @@ export default function BlicPayAdmin() {
             <span className="hidden xl:inline-flex items-center gap-1.5 text-[12.5px]" style={{ color: C.muted, padding: '0 6px', ...fontMono }}>
               <Clock size={13} /> {clock.toLocaleTimeString(CURRENT_LANG === 'en' ? 'en-US' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })} · {clock.toLocaleDateString(CURRENT_LANG === 'en' ? 'en-US' : 'fr-FR', { day: '2-digit', month: 'short' })}
             </span>
+            {admin?.role === 'admin' && (
+              freeze.frozen ? (
+                <button onClick={() => setOpsFrozen(false)} disabled={freezeBusy} className="inline-flex items-center gap-1.5 text-[12.5px] font-bold rounded-lg text-white" style={{ height: 36, padding: '0 12px', background: '#B3261E' }}>
+                  <PlayCircle size={15} /> {tt("Reprann operasyon yo")}
+                </button>
+              ) : (
+                <button onClick={() => setFreezeDialog(true)} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-lg" style={{ height: 36, padding: '0 12px', border: '1px solid #F3C6C2', color: '#B3261E', background: '#fff' }} title={tt("Kanpe tout operasyon lajan yo an ka atak oswa bug")}>
+                  <PauseCircle size={15} /> {tt("Jele tout")}
+                </button>
+              )
+            )}
             <LangSwitch lang={lang} setLang={setLang} />
             <button onClick={() => setNotifPanelOpen((o) => !o)} className="adm-icon-btn w-9 h-9 rounded-lg flex items-center justify-center relative" style={{ border: `1px solid ${C.border}`, background: '#fff' }} aria-label={tt("Notifikasyon")}>
               <Bell size={16} color={C.ink} />
@@ -2735,6 +2786,27 @@ export default function BlicPayAdmin() {
           })}
         </div>
       </header>
+      {freeze.frozen && (
+        <div className="flex items-center gap-3 text-[13px] font-semibold text-white" style={{ background: '#B3261E', padding: '10px 28px' }}>
+          <ShieldAlert size={16} />
+          <span className="flex-1">{tt("Operasyon lajan yo JELE — kliyan yo pa ka voye, retire, depoze ni achte.")} {freeze.reason ? `${tt("Rezon:")} ${freeze.reason}` : ''}</span>
+          {freeze.since && <span className="opacity-80" style={fontMono}>{new Date(freeze.since).toLocaleString(CURRENT_LANG === 'en' ? 'en-US' : 'fr-FR')}</span>}
+        </div>
+      )}
+      {freezeDialog && (
+        <div role="dialog" aria-modal="true" onClick={() => setFreezeDialog(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(11,27,51,.45)', zIndex: 90, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: C.card, borderRadius: 18, padding: 24, width: '100%', maxWidth: 440 }}>
+            <div className="flex items-center gap-2" style={{ color: '#B3261E' }}><PauseCircle size={20} /><p className="text-lg font-bold">{tt("Jele tout operasyon lajan yo?")}</p></div>
+            <p className="mt-2 text-sm" style={{ color: C.muted }}>{tt("Transfè, retrè, depo, peman ak acha ap kanpe touswit pou tout kliyan. Yo ap toujou wè balans yo. Ou ka reprann nenpòt lè.")}</p>
+            <input autoFocus value={freezeReason} onChange={(e) => setFreezeReason(e.target.value)} placeholder={tt("Rezon (egzanp: aktivite sispèk)")}
+              className="mt-4 w-full px-3 py-2.5 rounded-lg text-sm" style={{ border: `1px solid ${C.border}`, background: C.bg }} />
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setFreezeDialog(false)} className="px-4 py-2 rounded-lg text-sm font-semibold" style={{ border: `1px solid ${C.border}` }}>{tt("Anile")}</button>
+              <button onClick={() => setOpsFrozen(true)} disabled={!freezeReason.trim() || freezeBusy} className="px-4 py-2 rounded-lg text-sm font-bold text-white disabled:opacity-50" style={{ background: '#B3261E' }}>{tt("Jele kounye a")}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {notifPanelOpen && (
         <>
@@ -3396,8 +3468,15 @@ export default function BlicPayAdmin() {
             <div className="fadein">
               {!selectedKyc ? (
                 <>
-                  <h1 style={{ ...fontDisplay, fontWeight: 800, fontSize: 24 }}>{tt("Verifikasyon KYC")}</h1>
-                  <p className="text-sm mt-1" style={{ color: C.muted }}>{kycSubmissions.length} {tt("demand ap tann egzamen — analize pa Didit.")}</p>
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div>
+                      <h1 style={{ ...fontDisplay, fontWeight: 800, fontSize: 24 }}>{tt("Verifikasyon KYC")}</h1>
+                      <p className="text-sm mt-1" style={{ color: C.muted }}>{kycSubmissions.length} {tt("demand ap tann egzamen — analize pa Didit.")}</p>
+                    </div>
+                    <button onClick={backfillArchive} className="bp-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold" style={{ border: `1px solid ${C.border}`, color: C.navy, background: C.card }}>
+                      <Download size={13} /> {tt("Achive rapò Didit yo")}
+                    </button>
+                  </div>
 
                   <div className="mt-6 flex flex-col gap-3">
                     {loadingKyc ? (
@@ -3447,6 +3526,11 @@ export default function BlicPayAdmin() {
                             {tt("Didit:")} {kycDetail.diditStatus}
                           </Badge>
                         )}
+                        <button onClick={() => downloadKycPdf(selectedKyc.id)}
+                          className="bp-btn px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1"
+                          style={{ background: C.bg, color: C.navy, border: `1px solid ${C.border}` }}>
+                          <Download size={12} /> {tt("Rapò PDF")}
+                        </button>
                         <button onClick={refreshKycFromDidit} disabled={kycRefreshing}
                           className="bp-btn px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1"
                           style={{ background: C.bg, color: C.navy, border: `1px solid ${C.border}`, opacity: kycRefreshing ? 0.6 : 1 }}>
