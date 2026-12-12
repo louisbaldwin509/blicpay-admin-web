@@ -1811,14 +1811,6 @@ export default function BlicPayAdmin() {
     } catch (err) { flash(err.message); } finally { setLoadingWithdrawalHistory(false); }
   }
 
-  async function loadSolPayouts(authToken = token) {
-    setLoadingSolPayouts(true);
-    try {
-      const { payouts } = await apiFetch('/admin/sol/payouts', { token: authToken });
-      setSolPayouts(payouts);
-    } catch (err) { flash(err.message); } finally { setLoadingSolPayouts(false); }
-  }
-
   async function loadReserves(authToken = token) {
     try {
       const { reserves: r } = await apiFetch('/admin/reserves', { token: authToken });
@@ -1889,57 +1881,12 @@ export default function BlicPayAdmin() {
     } catch (err) { flash(err.message); } finally { setLoadingWithdrawals(false); }
   }
 
-  async function loadGoals(authToken = token) {
-    setLoadingGoals(true);
-    try {
-      const { goals: gs } = await apiFetch('/admin/goals', { token: authToken });
-      setGoals(gs);
-    } catch (err) { flash(err.message); } finally { setLoadingGoals(false); }
-  }
-
-  async function loadLoans(authToken = token) {
-    setLoadingLoans(true);
-    try {
-      const { loans: ls } = await apiFetch('/admin/loans', { token: authToken });
-      setLoans(ls);
-    } catch (err) { flash(err.message); } finally { setLoadingLoans(false); }
-  }
-
   async function loadTransfers(authToken = token) {
     setLoadingTransfers(true);
     try {
       const { transfers: ts } = await apiFetch('/admin/transfers', { token: authToken });
       setTransfers(ts);
     } catch (err) { flash(err.message); } finally { setLoadingTransfers(false); }
-  }
-
-  async function loadSol(authToken = token) {
-    setLoadingSol(true);
-    try {
-      if (admin?.role === 'agent') {
-        // Yon ajan gen dwa wè gwoup yo sèlman (pou l ka enfòme kliyan lokal
-        // yo) — li pa gen aksè a demand k'ap tann apwobasyon yo.
-        const { groups } = await apiFetch('/admin/sol/groups', { token: authToken });
-        setSolRequests([]);
-        setSolGroups(groups);
-      } else {
-        const [{ requests }, { groups }] = await Promise.all([
-          apiFetch('/admin/sol/requests/pending', { token: authToken }),
-          apiFetch('/admin/sol/groups', { token: authToken }),
-        ]);
-        setSolRequests(requests);
-        setSolGroups(groups);
-      }
-    } catch (err) { flash(err.message); } finally { setLoadingSol(false); }
-  }
-
-  async function openSolGroup(g) {
-    setSelectedSolGroup(g);
-    setSolGroupMembers(null);
-    try {
-      const { members } = await apiFetch(`/admin/sol/groups/${g.id}/members`, { token });
-      setSolGroupMembers(members);
-    } catch (err) { flash(err.message); }
   }
 
   async function loadKyc(authToken = token) {
@@ -2239,33 +2186,6 @@ export default function BlicPayAdmin() {
     });
   }
 
-  async function uploadSolDocument(membershipId) {
-    if (!solDocTitle.trim()) { flash(tt("Bay dokiman an yon tit.")); return; }
-    if (!solDocFile) { flash(tt("Chwazi yon fichye anvan.")); return; }
-    setSolDocUploadingFor(membershipId);
-    try {
-      const fileData = await readFileAsBase64(solDocFile);
-      await apiFetch(`/admin/sol/memberships/${membershipId}/documents`, {
-        method: 'POST', token,
-        body: { title: solDocTitle.trim(), fileData, fileMimeType: solDocFile.type, fileName: solDocFile.name },
-      });
-      flash(tt("Dokiman an telechaje."));
-      setSolDocTitle('');
-      setSolDocFile(null);
-      if (selectedUser) openUser(selectedUser);
-    } catch (err) { flash(err.message); } finally { setSolDocUploadingFor(null); }
-  }
-
-  async function toggleSolFormApproved(membershipId, approved) {
-    try {
-      await apiFetch(`/admin/sol/memberships/${membershipId}/form-approve`, {
-        method: 'PATCH', token, body: { approved },
-      });
-      flash(approved ? tt("Dokiman Sòl konfime.") : tt("Estati dokiman an remèt an atant."));
-      if (selectedUser) openUser(selectedUser);
-    } catch (err) { flash(err.message); }
-  }
-
   async function toggleBlock(u) {
     try {
       await apiFetch(`/admin/users/${u.id}/block`, { method: 'PATCH', token, body: { blocked: !u.blocked } });
@@ -2513,44 +2433,6 @@ export default function BlicPayAdmin() {
       }
       setWithdrawals((w) => w.filter((x) => x.id !== id));
       flash(tt("Retrè refize — lajan an remèt."));
-    } catch (err) { flash(err.message); }
-  }
-
-  async function approveLoan(id) {
-    try {
-      await apiFetch(`/admin/loans/${id}/approve`, { method: 'POST', token });
-      loadLoans();
-      flash(tt("Prè apwouve."));
-    } catch (err) { flash(err.message); }
-  }
-  async function rejectLoan(id) {
-    try {
-      await apiFetch(`/admin/loans/${id}/reject`, { method: 'POST', token });
-      loadLoans();
-      flash(tt("Prè refize."));
-    } catch (err) { flash(err.message); }
-  }
-
-  async function approveSol(id, turnIndex) {
-    try {
-      await apiFetch(`/admin/sol/requests/${id}/approve`, { method: 'POST', token, body: turnIndex ? { turnIndex } : {} });
-      setSolRequests((r) => r.filter((x) => x.id !== id));
-      setApprovingSolId(null);
-      flash(tt("Demand adezyon apwouve."));
-    } catch (err) { flash(err.message); }
-  }
-  async function rejectSol(id) {
-    try {
-      await apiFetch(`/admin/sol/requests/${id}/reject`, { method: 'POST', token });
-      setSolRequests((r) => r.filter((x) => x.id !== id));
-      flash(tt("Demand adezyon refize."));
-    } catch (err) { flash(err.message); }
-  }
-  async function reassignSolPosition(groupId, membershipId, turnIndex) {
-    try {
-      await apiFetch(`/admin/sol/groups/${groupId}/members/${membershipId}/position`, { method: 'PATCH', token, body: { turnIndex } });
-      flash(tt("Pozisyon chanje."));
-      openSolGroup(selectedSolGroup);
     } catch (err) { flash(err.message); }
   }
 
@@ -3475,113 +3357,6 @@ export default function BlicPayAdmin() {
             </div>
           )}
 
-          {nav === 'goals' && (
-            <div className="fadein">
-              <h1 style={{ ...fontDisplay, fontWeight: 800, fontSize: 24 }}>{tt("Depo Objektif")}</h1>
-              <p className="text-sm mt-1" style={{ color: C.muted }}>{tt("Apèsi objektif epay kliyan yo — pa bezwen apwobasyon.")}</p>
-
-              <div className="mt-6">
-                <Table>
-                  <thead style={{ background: C.bg }}>
-                    <tr><Th>{tt("Kliyan")}</Th><Th>{tt("Objektif")}</Th><Th>{tt("Pwogrè")}</Th><Th align="right">{tt("Ekonomize")}</Th><Th align="right">{tt("Sib")}</Th></tr>
-                  </thead>
-                  <tbody>
-                    {loadingGoals ? <EmptyRow colSpan={5}>{tt("Ap chaje...")}</EmptyRow>
-                      : goals.length === 0 ? <EmptyRow colSpan={5}>{tt("Pa gen objektif.")}</EmptyRow>
-                      : goals.map((g) => {
-                        const pct = Math.min(100, Math.round((g.saved / g.target) * 100));
-                        return (
-                          <tr key={g.id}>
-                            <Td>
-                              <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: C.bg, color: C.navy }}>{initials(g.user.fullName)}</div>
-                                <div>
-                                  <p className="font-medium">{g.user.fullName}</p>
-                                  <p className="text-xs" style={{ color: C.muted }}>{g.user.phone}</p>
-                                </div>
-                              </div>
-                            </Td>
-                            <Td><span className="font-medium">{g.title}</span> {g.status === 'completed' && <Badge tone="mint">{tt("Atenn")}</Badge>}{g.status === 'withdrawn' && <Badge tone="muted">{tt("Retire")}</Badge>}</Td>
-                            <Td>
-                              <div className="flex items-center gap-2" style={{ minWidth: 130 }}>
-                                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: C.bg }}>
-                                  <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? C.mint : C.sky }} />
-                                </div>
-                                <span className="text-xs font-semibold" style={{ color: C.muted }}>{pct}%</span>
-                              </div>
-                            </Td>
-                            <Td align="right"><span className="font-semibold">{money(g.saved)}</span></Td>
-                            <Td align="right"><span style={{ color: C.muted }}>{money(g.target)}</span></Td>
-                          </tr>
-                        );
-                      })}
-                  </tbody>
-                </Table>
-              </div>
-            </div>
-          )}
-
-          {nav === 'loans' && (
-            <div className="fadein">
-              <h1 style={{ ...fontDisplay, fontWeight: 800, fontSize: 24 }}>{tt("Prè")}</h1>
-              <p className="text-sm mt-1" style={{ color: C.muted }}>
-                {admin?.role === 'agent' ? tt("Gade estati ak dat echeans prè kliyan yo.") : tt("Apwouve oswa refize demand prè, swiv vèsman yo.")}
-              </p>
-
-              <div className="mt-6">
-                <Table>
-                  <thead style={{ background: C.bg }}>
-                    <tr>
-                      <Th>{tt("Kliyan")}</Th><Th align="right">{tt("Montan")}</Th><Th>{tt("Plan")}</Th><Th>{tt("Vèsman")}</Th><Th>{tt("Pwochen echeans")}</Th><Th align="center">{tt("Estati")}</Th>
-                      {admin?.role !== 'agent' && <Th align="right">{tt("Aksyon")}</Th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {loadingLoans ? <EmptyRow colSpan={7}>{tt("Ap chaje...")}</EmptyRow>
-                      : loans.length === 0 ? <EmptyRow colSpan={7}>{tt("Pa gen prè.")}</EmptyRow>
-                      : loans.map((l) => {
-                        const paidCount = (l.installments || []).filter((i) => i.status === 'paid').length;
-                        const nextInstallment = (l.installments || []).find((i) => i.status !== 'paid');
-                        const nextDue = nextInstallment ? addMonthsToDate(l.decidedAt || l.createdAt, nextInstallment.n) : null;
-                        return (
-                          <tr key={l.id} style={{ opacity: l.status === 'rejected' ? 0.5 : 1 }}>
-                            <Td>
-                              <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: C.bg, color: C.navy }}>{initials(l.user.fullName)}</div>
-                                <div>
-                                  <p className="font-medium">{l.user.fullName}</p>
-                                  <p className="text-xs" style={{ color: C.muted }}>{l.user.phone}</p>
-                                </div>
-                              </div>
-                            </Td>
-                            <Td align="right"><span className="font-semibold">{money(l.amount)}</span></Td>
-                            <Td>{l.months} {tt("mwa ·")} {(l.rate * 100).toFixed(0)}%</Td>
-                            <Td>{l.status === 'pending' ? '—' : tt("{0}/{1} peye", paidCount, l.installments.length)}</Td>
-                            <Td>{nextDue || '—'}</Td>
-                            <Td align="center">
-                              <Badge tone={l.status === 'pending' ? 'amber' : l.status === 'active' ? 'navy' : l.status === 'rejected' ? 'danger' : 'mint'}>
-                                {l.status === 'pending' ? tt("Ap tann") : l.status === 'active' ? tt("Aktif") : l.status === 'rejected' ? tt("Refize") : tt("Peye")}
-                              </Badge>
-                            </Td>
-                            {admin?.role !== 'agent' && (
-                              <Td align="right">
-                                {l.status === 'pending' && (
-                                  <div className="flex items-center gap-2 justify-end">
-                                    <button onClick={() => rejectLoan(l.id)} className="bp-btn px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ border: `1px solid ${C.border}`, color: C.danger }}>{tt("Refize@@btn")}</button>
-                                    <button onClick={() => approveLoan(l.id)} className="bp-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style={{ background: C.mint }}>{tt("Apwouve")}</button>
-                                  </div>
-                                )}
-                              </Td>
-                            )}
-                          </tr>
-                        );
-                      })}
-                  </tbody>
-                </Table>
-              </div>
-            </div>
-          )}
-
           {nav === 'transfers' && (
             <div className="fadein">
               <h1 style={{ ...fontDisplay, fontWeight: 800, fontSize: 24 }}>{tt("Transfè")}</h1>
@@ -3605,173 +3380,6 @@ export default function BlicPayAdmin() {
                       ))}
                   </tbody>
                 </Table>
-              </div>
-            </div>
-          )}
-
-          {nav === 'sol' && (
-            <div className="fadein">
-              <h1 style={{ ...fontDisplay, fontWeight: 800, fontSize: 24 }}>{tt("BLIC Sòl")}</h1>
-              <p className="text-sm mt-1" style={{ color: C.muted }}>
-                {admin?.role === 'agent' ? tt("Gade enfòmasyon gwoup yo pou reponn kesyon kliyan lokal ou yo.") : tt("Apwouve demand adezyon, swiv kapasite chak gwoup.")}
-              </p>
-
-              {admin?.role !== 'agent' && (
-              <>
-              <div className="mt-6 flex items-center justify-between">
-                <h3 className="font-semibold text-sm" style={{ color: C.muted }}>{tt("DEMAND K'AP TANN APWOBASYON")}</h3>
-              </div>
-              <div className="mt-3 rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
-                {loadingSol ? (
-                  <p className="text-sm p-6 text-center" style={{ color: C.muted }}>{tt("Ap chaje...")}</p>
-                ) : solRequests.length === 0 ? (
-                  <p className="text-sm p-5" style={{ color: C.muted, background: C.card }}>{tt("Pa gen demand k'ap tann.")}</p>
-                ) : solRequests.map((r, i) => (
-                  <div key={r.id} className="px-5 py-4"
-                    style={{ background: C.card, borderTop: i ? `1px solid ${C.border}` : 'none' }}>
-                    <div className="flex items-center justify-between flex-wrap gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: C.bg }}>
-                          <Users size={16} color={C.navy} />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold">{r.user.fullName}</p>
-                          <p className="text-xs mt-0.5" style={{ color: C.muted }}>{r.user.phone}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <div className="text-right">
-                          <p className="text-sm font-semibold">{r.group.name}</p>
-                          <p className="text-xs" style={{ color: C.muted }}>{r.group.frequency} · {money(r.group.amount)}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button onClick={() => rejectSol(r.id)} className="bp-btn w-9 h-9 rounded-lg flex items-center justify-center" style={{ border: `1px solid ${C.border}` }}>
-                            <X size={15} color={C.danger} />
-                          </button>
-                          <button onClick={() => setApprovingSolId(approvingSolId === r.id ? null : r.id)} className="bp-btn px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5" style={{ background: C.mint, color: '#fff' }}>
-                            <Check size={13} /> {tt("Apwouve")}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    {approvingSolId === r.id && (
-                      <div className="mt-3 p-3 rounded-xl flex items-center gap-2 flex-wrap" style={{ background: C.bg }}>
-                        <span className="text-xs font-semibold" style={{ color: C.muted }}>{tt("Chwazi pozisyon (6 a 10):")}</span>
-                        {Array.from({ length: 5 }, (_, idx) => idx + 6).map((pos) => {
-                          const count = r.positionCounts?.[pos] || 0;
-                          const taken = count >= 2;
-                          return (
-                            <button key={pos} disabled={taken} onClick={() => approveSol(r.id, pos)}
-                              className="bp-btn w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center"
-                              style={{
-                                background: taken ? C.border : C.card, color: taken ? C.muted : C.navy,
-                                border: `1px solid ${taken ? C.border : C.navy}`, cursor: taken ? 'not-allowed' : 'pointer',
-                              }}>
-                              {pos}{count > 0 ? `(${count}/2)` : ''}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-              </>
-              )}
-
-              <div className="mt-8 flex items-center justify-between flex-wrap gap-3">
-                <h3 className="font-semibold text-sm" style={{ color: C.muted }}>{tt("TOUT GWOUP YO (")}{solGroups.length})</h3>
-                <div className="flex items-center gap-4 flex-wrap">
-                  <div className="flex items-center gap-1.5">
-                    {[
-                      { id: 'all', label: tt("Tout") },
-                      { id: 'semenn', label: tt("Chak semenn") },
-                      { id: 'kenzenn', label: tt("Chak 15 jou") },
-                      { id: 'mwa', label: tt("Chak mwa") },
-                    ].map((f) => (
-                      <button key={f.id} onClick={() => setSolFreqFilter(f.id)}
-                        className="bp-btn rounded-lg text-xs font-medium"
-                        style={{ padding: '6px 11px',
-                          background: solFreqFilter === f.id ? C.navy : C.card,
-                          color: solFreqFilter === f.id ? '#fff' : C.muted,
-                          border: `1px solid ${solFreqFilter === f.id ? C.navy : C.border}`,
-                        }}>
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {[
-                      { id: 'all', label: tt("Tout nivo") },
-                      { id: 'basic', label: 'Basic' },
-                      { id: 'standard', label: 'Standard' },
-                      { id: 'premium', label: 'Premium' },
-                    ].map((t) => (
-                      <button key={t.id} onClick={() => setSolTierFilter(t.id)}
-                        className="bp-btn rounded-lg text-xs font-medium"
-                        style={{ padding: '6px 11px',
-                          background: solTierFilter === t.id ? C.navy : C.card,
-                          color: solTierFilter === t.id ? '#fff' : C.muted,
-                          border: `1px solid ${solTierFilter === t.id ? C.navy : C.border}`,
-                        }}>
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="mt-3 grid md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {solGroups
-                  .filter((g) => solFreqFilter === 'all' || g.frequencyId === solFreqFilter)
-                  .filter((g) => solTierFilter === 'all' || g.tierId === solTierFilter)
-                  .map((g) => {
-                  const isFull = g.approvedCount >= g.maxMembers;
-                  return (
-                    <button key={g.id} onClick={() => openSolGroup(g)} className="bp-btn text-left p-4 rounded-xl" style={{ background: C.card, border: `1px solid ${C.border}` }}>
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-semibold text-xs">{g.name}</h3>
-                        <Badge tone={g.tier === 'Premium' ? 'premium' : g.tier === 'Standard' ? 'navy' : 'muted'}>{g.tier}</Badge>
-                      </div>
-                      <p className="mt-1.5 text-xs" style={{ color: C.muted }}>{g.frequency} · {money(g.amount)}</p>
-                      <div className="mt-2 flex items-center justify-between">
-                        <span className="text-xs" style={{ color: C.muted }}>{tt("Manm")}</span>
-                        <Badge tone={isFull ? 'mint' : 'muted'}>{g.approvedCount}/{g.maxMembers}</Badge>
-                      </div>
-                      {g.pendingCount > 0 && <p className="mt-1 text-xs" style={{ color: C.amber }}>{g.pendingCount} {tt("demand ap tann")}</p>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {nav === 'solPayouts' && (
-            <div className="fadein">
-              <h1 style={{ ...fontDisplay, fontWeight: 800, fontSize: 24 }}>{tt("Pòch Sòl resevwa")}</h1>
-              <p className="text-sm mt-1" style={{ color: C.muted }}>{tt("Istorik tout pòch Sòl ki reyèlman peye — chak fwa yon manm resevwa nan wotasyon an.")}</p>
-              <div className="mt-6 rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
-                {loadingSolPayouts ? (
-                  <p className="text-sm p-6 text-center" style={{ color: C.muted, background: C.card }}>{tt("Ap chaje...")}</p>
-                ) : solPayouts.length === 0 ? (
-                  <p className="text-sm p-6 text-center" style={{ color: C.muted, background: C.card }}>{tt("Pa gen okenn pòch peye toujou.")}</p>
-                ) : solPayouts.map((p, i) => (
-                  <div key={p.id} className="flex items-center justify-between px-5 py-4 flex-wrap gap-3"
-                    style={{ background: C.card, borderTop: i ? `1px solid ${C.border}` : 'none' }}>
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: C.bg }}>
-                        <HandCoins size={15} color={C.gold} />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold">{p.user.fullName}</p>
-                        <p className="text-xs mt-0.5" style={{ color: C.muted }}>{p.user.phone} · {new Date(p.paidAt).toLocaleString('fr-FR')}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span style={fontMono} className="text-sm font-semibold" >{money(p.amount)}</span>
-                      <p className="text-xs mt-0.5" style={{ color: C.muted }}>{p.group.name} {tt("· pozisyon #")}{p.period + 1}</p>
-                    </div>
-                  </div>
-                ))}
               </div>
             </div>
           )}
@@ -4155,57 +3763,6 @@ export default function BlicPayAdmin() {
           )}
         </div>
 
-      {/* Sol group members + payout dates drawer */}
-      {selectedSolGroup && (
-        <>
-          <div onClick={() => setSelectedSolGroup(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(11,27,51,0.35)', zIndex: 50 }} />
-          <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 400, background: C.card, zIndex: 51, boxShadow: '-8px 0 24px rgba(11,27,51,0.15)', overflowY: 'auto', padding: 24 }}>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-bold">{selectedSolGroup.name}</p>
-                <p className="text-xs" style={{ color: C.muted }}>{selectedSolGroup.frequency} · {money(selectedSolGroup.amount)} {tt("pa moun")}</p>
-              </div>
-              <button onClick={() => setSelectedSolGroup(null)} className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: C.bg }}>
-                <X size={14} color={C.muted} />
-              </button>
-            </div>
-
-            <p className="mt-6 text-sm font-semibold" style={{ color: C.muted }}>{tt("Wotasyon ak dat peman")}</p>
-            <div className="mt-2 flex flex-col gap-2">
-              {!solGroupMembers ? (
-                <p className="text-xs" style={{ color: C.muted }}>{tt("Ap chaje...")}</p>
-              ) : solGroupMembers.length === 0 ? (
-                <p className="text-xs" style={{ color: C.muted }}>{tt("Pa gen manm apwouve poko.")}</p>
-              ) : solGroupMembers.map((m) => (
-                <div key={m.id} className="flex items-center justify-between p-3 rounded-xl" style={{ border: `1px solid ${C.border}` }}>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: C.bg, color: C.navy }}>{initials(m.name)}</div>
-                    <div>
-                      <p className="text-sm font-medium">{m.name}</p>
-                      <p className="text-xs" style={{ color: C.muted }}>{m.phone}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-bold" style={{ color: C.navy }}>{m.payoutDate}</p>
-                    {admin?.role === 'agent' ? (
-                      <p className="mt-1 text-xs" style={{ color: C.muted }}>{tt("pozisyon #")}{m.turnIndex + 1}</p>
-                    ) : (
-                      <select value={m.turnIndex + 1}
-                        onChange={(e) => reassignSolPosition(selectedSolGroup.id, m.id, Number(e.target.value))}
-                        className="mt-1 text-xs rounded-md px-1.5 py-0.5" style={{ border: `1px solid ${C.border}`, color: C.muted }}>
-                        {Array.from({ length: selectedSolGroup.maxMembers }, (_, idx) => idx + 1).map((pos) => (
-                          <option key={pos} value={pos}>{tt("pozisyon #")}{pos}</option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-
       {/* Per-user detail drawer */}
       {selectedUser && (
         <>
@@ -4321,55 +3878,6 @@ export default function BlicPayAdmin() {
               ))}
             </div>
 
-            {userDetail && userDetail.solMemberships.length > 0 && (
-              <>
-                <p className="mt-6 text-sm font-semibold" style={{ color: C.muted }}>{tt("BLIC Sòl")}</p>
-                <div className="mt-2 flex flex-col gap-3">
-                  {userDetail.solMemberships.map((m) => (
-                    <div key={m.id} className="p-3 rounded-lg" style={{ border: `1px solid ${C.border}` }}>
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs font-semibold">{m.group.name}</p>
-                        <Badge tone={m.status === 'approved' ? 'mint' : m.status === 'rejected' ? 'danger' : 'amber'}>{m.status}</Badge>
-                      </div>
-
-                      <div className="mt-2 flex items-center justify-between">
-                        <span className="text-xs" style={{ color: C.muted }}>{tt("Dokiman Sòl la")}</span>
-                        <button onClick={() => toggleSolFormApproved(m.id, !m.formApproved)}
-                          className="bp-btn px-2.5 py-1 rounded-md text-xs font-semibold"
-                          style={{ background: m.formApproved ? '#E9F0EA' : '#F3E8D2', color: m.formApproved ? C.mint : '#8A6423' }}>
-                          {m.formApproved ? tt("Konfime ✓") : tt("Make konfime")}
-                        </button>
-                      </div>
-
-                      {(m.documents || []).length > 0 && (
-                        <div className="mt-2 flex flex-col gap-1.5">
-                          {m.documents.map((doc) => (
-                            <div key={doc.id} className="flex items-center justify-between text-xs px-2 py-1.5 rounded" style={{ background: C.bg }}>
-                              <span>{doc.title}</span>
-                              <span style={{ color: C.muted }}>{new Date(doc.uploadedAt).toLocaleDateString(CURRENT_LANG === 'en' ? 'en-US' : 'fr-FR')}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="mt-2.5 flex flex-col gap-1.5">
-                        <input value={solDocTitle} onChange={(e) => setSolDocTitle(e.target.value)}
-                          placeholder={tt("Tit dokiman an (egzanp: Fiche d'informations)")}
-                          className="px-2.5 py-1.5 rounded-md text-xs" style={{ background: C.bg, border: `1px solid ${C.border}` }} />
-                        <input type="file" accept="image/*,application/pdf"
-                          onChange={(e) => setSolDocFile(e.target.files?.[0] || null)}
-                          className="text-xs" />
-                        <button onClick={() => uploadSolDocument(m.id)} disabled={solDocUploadingFor === m.id}
-                          className="bp-btn py-1.5 rounded-md text-xs font-semibold text-white"
-                          style={{ background: C.navy, opacity: solDocUploadingFor === m.id ? 0.7 : 1 }}>
-                          {solDocUploadingFor === m.id ? tt("Ap telechaje...") : tt("Telechaje dokiman")}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
           </div>
         </>
       )}
