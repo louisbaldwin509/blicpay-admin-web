@@ -41,15 +41,33 @@ function LangSwitch({ lang, setLang, dark }) {
   );
 }
 
+// Anti doub-voye: si menm operasyon an (menm wout + menm kontni) repati nan 10 s
+// (doub klik, rezo ki repete), li voye MENM Idempotency-Key — sèvè a pa refè l.
+const IDEM_WINDOW_MS = 10000;
+const idemRecent = new Map();
+function idemKey(path, bodyStr) {
+  const now = Date.now();
+  for (const [k, v] of idemRecent) if (now - v.t > IDEM_WINDOW_MS) idemRecent.delete(k);
+  const fp = `${path}|${bodyStr || ''}`;
+  const hit = idemRecent.get(fp);
+  if (hit) return hit.key;
+  const raw = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${now.toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+  const key = raw.replace(/[^A-Za-z0-9_-]/g, '');
+  idemRecent.set(fp, { key, t: now });
+  return key;
+}
+
 async function apiFetch(path, { method = 'GET', body, token } = {}) {
+  const bodyStr = body ? JSON.stringify(body) : undefined;
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
       'X-BLIC-Lang': CURRENT_LANG,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(token && method === 'POST' ? { 'Idempotency-Key': idemKey(path, bodyStr) } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: bodyStr,
   });
   const data = await res.json().catch(() => ({}));
   // Sesyon an ekspire (12 è pou ekip la) oswa fèmen → retounen sou koneksyon an.
