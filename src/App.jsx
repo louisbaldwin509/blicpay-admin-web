@@ -1781,7 +1781,7 @@ export default function BlicPayAdmin() {
       setPending(deposits.map((d) => ({
         id: d.id, user: d.user.fullName, phone: d.user.phone, method: d.method,
         amount: d.amount, reference: d.reference, date: new Date(d.createdAt).toLocaleString('fr-FR'),
-        branch: d.branch,
+        branch: d.branch, firstApproved: !!d.firstApprovedBy,
       })));
     } catch (err) { flash(err.message); } finally { setLoadingPending(false); }
   }
@@ -1884,7 +1884,7 @@ export default function BlicPayAdmin() {
         id: w.id, user: w.user.fullName, phone: w.user.phone, method: w.method,
         amount: w.amount, fee: w.fee || 0, reference: w.reference, date: new Date(w.createdAt).toLocaleString('fr-FR'),
         destinationNumber: w.destinationNumber, destinationName: w.destinationName, branch: w.branch,
-        clientId: w.user.clientId, balance: w.user.balance,
+        clientId: w.user.clientId, balance: w.user.balance, firstApproved: !!w.firstApprovedBy,
       })));
     } catch (err) { flash(err.message); } finally { setLoadingWithdrawals(false); }
   }
@@ -2463,7 +2463,13 @@ export default function BlicPayAdmin() {
     const dep = pending.find((d) => d.id === id);
     if (!dep) return;
     try {
-      if (token !== DEMO_TOKEN) await apiFetch(`/admin/deposits/${id}/confirm`, { method: 'POST', token });
+      const r = token !== DEMO_TOKEN ? await apiFetch(`/admin/deposits/${id}/confirm`, { method: 'POST', token }) : {};
+      // Gwo montan: ajan an fè 1ye validasyon — depo a rete nan lis la jiskaske yon admin fini l.
+      if (r?.needsSecondApproval) {
+        setPending((p) => p.map((d) => (d.id === id ? { ...d, firstApproved: true } : d)));
+        flash(tt("1ye validasyon anrejistre — yon admin dwe fini l."));
+        return;
+      }
       setPending((p) => p.filter((d) => d.id !== id));
       setConfirmed((c) => [{ id: 'c-' + Date.now(), user: dep.user, method: dep.method, amount: dep.amount, time: tt("kounye a") }, ...c]);
       flash(tt("Depo {0} la konfime.", dep.user));
@@ -2499,7 +2505,12 @@ export default function BlicPayAdmin() {
   }
   async function rejectWithdrawal(id) {
     try {
-      await apiFetch(`/admin/withdrawals/${id}/reject`, { method: 'POST', token });
+      const r = await apiFetch(`/admin/withdrawals/${id}/reject`, { method: 'POST', token });
+      if (r?.needsSecondApproval) {
+        setWithdrawals((w) => w.map((x) => (x.id === id ? { ...x, firstApproved: true } : x)));
+        flash(tt("1ye validasyon anrejistre — yon admin dwe fini l."));
+        return;
+      }
       setWithdrawals((w) => w.filter((x) => x.id !== id));
       flash(tt("Retrè refize — lajan an remèt."));
     } catch (err) { flash(err.message); }
@@ -3122,6 +3133,7 @@ export default function BlicPayAdmin() {
                         <div className="text-right">
                           <p style={{ ...fontMono, fontSize: 15, fontWeight: 600 }}>{money(d.amount)}</p>
                           <Badge tone="amber">{tt(M.label)}</Badge>
+                          {d.firstApproved && <div className="mt-1"><Badge tone="navy">{tt("1/2 valide — admin")}</Badge></div>}
                         </div>
                         {d.proofImage && (
                           <button onClick={() => setViewingReceipt(d)}
@@ -3290,6 +3302,7 @@ export default function BlicPayAdmin() {
                                   </Td>
                                   <Td>
                                     <Badge tone="amber">{tt(M.label)}</Badge>
+                                    {w.firstApproved && <div className="mt-1"><Badge tone="navy">{tt("1/2 valide — admin")}</Badge></div>}
                                     {w.destinationNumber && <p style={{ ...fontMono, fontSize: 11, fontWeight: 700, color: C.ink, marginTop: 4 }}>{w.destinationNumber}</p>}
                                     {w.destinationNumber && (
                                       namesMatch(w.user, w.destinationName)

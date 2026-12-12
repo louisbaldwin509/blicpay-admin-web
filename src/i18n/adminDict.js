@@ -366,6 +366,8 @@ export const ADMIN_DICT = {
   'De nouvo modpas yo pa menm.': ['Les deux nouveaux mots de passe ne correspondent pas.', 'The two new passwords don’t match.'],
   'kounye a': ['à l’instant', 'just now'],
   'Depo {0} la konfime.': ['Dépôt {0} confirmé.', 'Deposit {0} confirmed.'],
+  '1ye validasyon anrejistre — yon admin dwe fini l.': ['1re validation enregistrée — un administrateur doit finaliser.', 'First approval recorded — an admin must finalize it.'],
+  '1/2 valide — admin': ['1/2 validé — admin requis', '1/2 approved — admin needed'],
   'Depo {0} la rejte.': ['Dépôt {0} rejeté.', 'Deposit {0} rejected.'],
   'Nou pa t ka li foto a.': ['Impossible de lire la photo.', 'We couldn’t read the photo.'],
   'Retrè konfime.': ['Retrait confirmé.', 'Withdrawal confirmed.'],
